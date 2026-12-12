@@ -72,6 +72,9 @@ extern bool convertToolDontAlertWhenCompleted;
     NSWindowController *_aboutWC;
     
     NSStatusItem *statusItem;
+    BOOL startupCompleted;
+    BOOL permissionPromptActive;
+    BOOL stalePermissionNoticeShown;
     NSMenu *theMenu;
     
     NSMenuItem* menuInputMethod;
@@ -91,6 +94,8 @@ extern bool convertToolDontAlertWhenCompleted;
 }
 
 -(void)askPermission {
+    if (permissionPromptActive) return;
+    permissionPromptActive = YES;
     NSAlert *alert = [[NSAlert alloc] init];
     NSImage *appIcon = [NSImage imageNamed:@"Icon"];
     if (!appIcon) {
@@ -113,6 +118,7 @@ extern bool convertToolDontAlertWhenCompleted;
     [alert.window setLevel:NSStatusWindowLevel];
 
     NSModalResponse res = [alert runModal];
+    permissionPromptActive = NO;
 
     if (res == 1001) {
         MJAccessibilityOpenPanel();
@@ -192,28 +198,67 @@ extern bool convertToolDontAlertWhenCompleted;
 }
 
 
+-(void)showStaleAccessibilityPermissionNotice {
+    if (stalePermissionNoticeShown) return;
+    stalePermissionNoticeShown = YES;
+
+    NSAlert *alert = [[NSAlert alloc] init];
+    NSImage *appIcon = [NSImage imageNamed:@"Icon"];
+    if (appIcon) [alert setIcon:appIcon];
+    [alert setMessageText:@"Quyền Trợ năng của MacVietKey cần được làm mới"];
+    [alert setInformativeText:@"macOS đang báo quyền Trợ năng đã bật nhưng không cho MacVietKey bắt phím. Hãy tắt rồi bật lại MacVietKey trong Privacy & Security → Accessibility. Nếu vẫn không được, chọn MacVietKey, bấm '-' để xoá rồi thêm lại."];
+    [alert addButtonWithTitle:@"Mở Trợ năng"];
+    [alert addButtonWithTitle:@"Để sau"];
+    [alert.window setLevel:NSStatusWindowLevel];
+    [NSApp activateIgnoringOtherApps:YES];
+    if ([alert runModal] == NSAlertFirstButtonReturn) {
+        MJAccessibilityOpenPanel();
+    }
+    // Keep retrying silently (~60s) while the user toggles the permission; the notice flag stays set so no alert loop.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self startEventTapQuietly:120];
+    });
+}
+
 -(void)startEventTapQuietly:(int)retriesLeft {
     if ([MacVietKeyManager initEventTap]) {
+        stalePermissionNoticeShown = NO;
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"NeedsAccessibilityRefreshAfterUpdate"];
         NSInteger showui = [[NSUserDefaults standardUserDefaults] integerForKey:@"ShowUIOnStartup"];
         if (showui == 1) {
             [self onControlPanelSelected];
         }
-    } else if (retriesLeft > 0) {
+        [self setQuickConvertString];
+        return;
+    }
+
+    if (retriesLeft > 0) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(500 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
             [self startEventTapQuietly:retriesLeft - 1];
         });
         return;
-    } else {
-        NSLog(@"[MacVietKey] initEventTap will be monitored by watchdog");
-        NSInteger showui = [[NSUserDefaults standardUserDefaults] integerForKey:@"ShowUIOnStartup"];
-        if (showui == 1) {
-            [self onControlPanelSelected];
-        }
     }
-    [self setQuickConvertString];
+
+    NSLog(@"[MacVietKey] EventTap creation failed after retries.");
+    if (!MJAccessibilityIsEnabled()) {
+        [self askPermission];
+    } else {
+        // TCC reports trusted but CGEventTapCreate rejects the binary: do not restart startup in a loop.
+        // This is expected after replacing an ad-hoc signed app because TCC tracks its code identity.
+        BOOL justUpdated = [[NSUserDefaults standardUserDefaults] boolForKey:@"NeedsAccessibilityRefreshAfterUpdate"];
+        if (justUpdated) {
+            NSLog(@"[MacVietKey] Accessibility trust became stale after auto-update.");
+        }
+        [self showStaleAccessibilityPermissionNotice];
+    }
 }
 
 -(void)continueStartupAfterPermission {
+    if (startupCompleted) {
+        [self startEventTapQuietly:5];
+        return;
+    }
+    startupCompleted = YES;
     vShowIconOnDock = (int)[[NSUserDefaults standardUserDefaults] integerForKey:@"vShowIconOnDock"];
     if (vShowIconOnDock)
         [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
@@ -248,10 +293,12 @@ extern bool convertToolDontAlertWhenCompleted;
     if (justUpdatedVer && justUpdatedVer.length > 0) {
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"JustUpdatedToVersion"];
         [[NSUserDefaults standardUserDefaults] synchronize];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [MacVietKeyManager showMessage:nil
-                                   message:[NSString stringWithFormat:@"MacVietKey đã cập nhật thành công lên v%@!", justUpdatedVer]
-                                    subMsg:@"Phiên bản mới đã được tự động cài đặt và kích hoạt."];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if ([MacVietKeyManager isEventTapEnabled]) {
+                [MacVietKeyManager showMessage:nil
+                                       message:[NSString stringWithFormat:@"MacVietKey đã cập nhật thành công lên v%@!", justUpdatedVer]
+                                        subMsg:@"Phiên bản mới đã được tự động cài đặt và bàn phím tiếng Việt đã sẵn sàng."];
+            }
         });
     }
 }
@@ -269,6 +316,9 @@ extern bool convertToolDontAlertWhenCompleted;
 }
 
 -(void) createStatusBarMenu {
+    if (statusItem != nil) {
+        return;
+    }
     NSStatusBar *statusBar = [NSStatusBar systemStatusBar];
     statusItem = [statusBar statusItemWithLength:NSVariableStatusItemLength];
     statusItem.button.image = [NSImage imageNamed:@"Status"];
@@ -682,7 +732,8 @@ extern bool convertToolDontAlertWhenCompleted;
 
 #pragma mark Reset MacVietKey after mac computer awake
 -(void)receiveWakeNote: (NSNotification*)note {
-    [MacVietKeyManager initEventTap];
+    if (!startupCompleted) return;
+    [self startEventTapQuietly:5];
 }
 
 -(void)receiveSleepNote: (NSNotification*)note {

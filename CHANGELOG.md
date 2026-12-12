@@ -1,5 +1,12 @@
 # MacVietKey Change Log
 
+##### Version 2.2.5: (12/12/2026) — Sửa lỗi mở app nhưng không gõ được tiếng Việt
+- Kiểm tra và xử lý đầy đủ chuỗi tạo, gắn RunLoop và kích hoạt `CGEventTap`.
+- Không còn trạng thái menu bar hiển thị V nhưng EventTap không hoạt động.
+- Tự mở đúng trang Accessibility khi quyền TCC bị thiếu hoặc bị reset.
+- Đồng bộ RunLoop main khi khởi tạo và giải phóng EventTap.
+- Chống vòng lặp xin quyền, nhân đôi biểu tượng menu và tự thử lại EventTap sau khi bật lại quyền hoặc máy thức dậy.
+
 ##### Version 2.2.4: (27/11/2026) — Sửa dứt điểm Auto-Update & Tự cài đặt hoàn chỉnh
 - Sửa lỗi bấm 'Có' khi cập nhật bị thoát ứng dụng im lặng do thiếu `MacVietKeyUpdate.app` hoặc chỉ mở DMG thủ công.
 - Tích hợp bộ tự động cập nhật kèm thanh tiến trình tải %, giải nén `ditto`, kiểm tra chữ ký `codesign`, thay thế an toàn (backup/rollback), xoá cờ kiểm dịch `xattr -cr` và tự khởi động lại phiên bản mới.

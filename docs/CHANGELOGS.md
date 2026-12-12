@@ -1,5 +1,17 @@
 # MacVietKey — Changelog
 
+## v2.2.5 (2026-12-12) — Khắc Phục EventTap Không Hoạt Động & Tự Phục Hồi Quyền Trợ Năng
+-----------------------------------------------------------------------------------
+- [FIX] Sửa lỗi biểu tượng MacVietKey xuất hiện ở thanh menu nhưng không thể gõ tiếng Việt:
+  * Xác thực đầy đủ ba giai đoạn khởi tạo `CGEventTap`: tạo tap, tạo RunLoop source và enable tap. Ứng dụng không còn báo trạng thái chạy khi EventTap bị TCC từ chối.
+  * Gắn `CFMachPort` vào `CFRunLoopGetMain()` nhất quán khi khởi tạo và giải phóng, giúp EventTap nhận phím ổn định trên macOS mới.
+  * Khi EventTap không thể tạo sau các lần thử lại, MacVietKey tự mở trực tiếp trang Privacy & Security → Accessibility thay vì để người dùng thấy biểu tượng V nhưng không có bộ gõ.
+- [TCC] Cập nhật điều hướng Accessibility chuẩn macOS 13+ bằng URL scheme `Privacy_Accessibility`, đồng thời gọi `AXIsProcessTrustedWithOptions` trước để MacVietKey luôn xuất hiện trong danh sách Trợ năng.
+- [FIX] Chống vòng lặp hộp thoại xin quyền và nhân đôi biểu tượng thanh menu khi quyền TCC báo đã bật nhưng bị cũ (stale): chỉ hiện một thông báo hướng dẫn, sau đó tự thử lại EventTap im lặng trong khoảng 60 giây.
+- [FIX] Sau khi máy thức dậy (wake), EventTap được khởi tạo lại có cơ chế thử lại; dọn `CFMachPortInvalidate` đúng chuẩn khi khởi tạo thất bại.
+- [CI/CD] `macos-build.yml` chỉ build kiểm thử và lưu artifact; tệp cài đặt trên GitHub Release lấy duy nhất từ thư mục `release/` đã kiểm chứng để checksum Homebrew Cask luôn khớp.
+- [VERSION] Phát hành v2.2.5 (build 55), giữ nguyên Universal Binary cho Apple Silicon và Mac Intel.
+
 ## v2.2.4 (2026-11-27) — Tự Động Cập Nhật & Tự Cài Đặt Hoàn Chỉnh (True Auto-Update)
 -----------------------------------------------------------------------------------
 - [AUTO-UPDATE] Sửa dứt điểm lỗi bấm 'Có' khi có bản mới nhưng không tự cài đặt được:

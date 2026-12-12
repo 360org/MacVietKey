@@ -29,7 +29,7 @@ jobs:
         if [[ "${{ github.ref }}" == refs/tags/* ]]; then
           echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
         else
-          echo "VERSION=v2.2.4" >> $GITHUB_ENV
+          echo "VERSION=v2.2.5" >> $GITHUB_ENV
         fi
 
     - name: Build & Run Vietnamese Engine Test Suite
@@ -175,13 +175,3 @@ jobs:
       with:
         name: MacVietKey-macOS-Build
         path: build_dist/*
-
-    - name: Upload macOS Assets to Official GitHub Release
-      if: startsWith(github.ref, 'refs/tags/v')
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: ${{ github.ref_name }}
-        files: |
-          build_dist/MacVietKey-${{ env.VERSION }}-macOS.dmg
-          build_dist/MacVietKey-${{ env.VERSION }}-macOS-arm64.dmg
-          build_dist/MacVietKey-${{ env.VERSION }}-macOS.zip

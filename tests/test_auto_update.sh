@@ -3,9 +3,9 @@ set -e
 
 PROJECT_DIR="/Volumes/DATA/DEV/MacVietKey/MacVietKey"
 BUILD_APP="/Volumes/DATA/DEV/MacVietKey/build_output/MacVietKey.app"
-RELEASE_ZIP="$PROJECT_DIR/release/MacVietKey-v2.2.4-macOS.zip"
-RELEASE_DMG="$PROJECT_DIR/release/MacVietKey-v2.2.4-macOS.dmg"
-RELEASE_ARM_DMG="$PROJECT_DIR/release/MacVietKey-v2.2.4-macOS-arm64.dmg"
+RELEASE_ZIP="$PROJECT_DIR/release/MacVietKey-v2.2.5-macOS.zip"
+RELEASE_DMG="$PROJECT_DIR/release/MacVietKey-v2.2.5-macOS.dmg"
+RELEASE_ARM_DMG="$PROJECT_DIR/release/MacVietKey-v2.2.5-macOS-arm64.dmg"
 
 echo "==========================================="
 echo "RUNNING AUTO-UPDATE & PACKAGING TEST SUITE"
@@ -17,12 +17,12 @@ import json
 with open('$PROJECT_DIR/version.json', 'r', encoding='utf-8') as f:
     d = json.load(f)
 lv = d['latestVersion']
-assert lv['versionName'] == '2.2.4', lv
-assert int(lv['versionCode']) == 54, lv
-assert lv['downloadZipUrl'].endswith('MacVietKey-v2.2.4-macOS.zip')
-assert lv['downloadUrl'].endswith('MacVietKey-v2.2.4-macOS.dmg')
-assert lv['downloadUrlArm64'].endswith('MacVietKey-v2.2.4-macOS-arm64.dmg')
-print('[PASS] AutoUpdate Case 1: version.json schema and v2.2.4 URLs verified')
+assert lv['versionName'] == '2.2.5', lv
+assert int(lv['versionCode']) == 55, lv
+assert lv['downloadZipUrl'].endswith('MacVietKey-v2.2.5-macOS.zip')
+assert lv['downloadUrl'].endswith('MacVietKey-v2.2.5-macOS.dmg')
+assert lv['downloadUrlArm64'].endswith('MacVietKey-v2.2.5-macOS-arm64.dmg')
+print('[PASS] AutoUpdate Case 1: version.json schema and v2.2.5 URLs verified')
 "
 
 # Test 2: Verify Universal binary architectures & LC_BUILD_VERSION minos 11.0
@@ -44,8 +44,8 @@ test -x "$TMP_DIR/extract/MacVietKey.app/Contents/MacOS/MacVietKey"
 codesign --verify --deep --strict "$TMP_DIR/extract/MacVietKey.app"
 VER=$(defaults read "$TMP_DIR/extract/MacVietKey.app/Contents/Info.plist" CFBundleShortVersionString)
 BUILD=$(defaults read "$TMP_DIR/extract/MacVietKey.app/Contents/Info.plist" CFBundleVersion)
-test "$VER" = "2.2.4"
-test "$BUILD" = "54"
+test "$VER" = "2.2.5"
+test "$BUILD" = "55"
 echo "[PASS] AutoUpdate Case 4: ditto -xk extracted valid MacVietKey.app v$VER (build $BUILD)"
 
 # Test 5: Simulate full self-replacement updater script (wait PID -> atomic swap -> xattr -cr -> cleanup)
@@ -76,7 +76,7 @@ test ! -e "$BACKUP_APP"
 ! xattr -p com.apple.quarantine "$DST_APP" >/dev/null 2>&1
 codesign --verify --deep --strict "$DST_APP"
 NEW_VER=$(defaults read "$DST_APP/Contents/Info.plist" CFBundleShortVersionString)
-test "$NEW_VER" = "2.2.4"
+test "$NEW_VER" = "2.2.5"
 echo "[PASS] AutoUpdate Case 5: Atomic self-replacement, quarantine removal & signature check passed"
 
 # Test 6: Verify DMG & ARM64 DMG integrity

@@ -10,6 +10,7 @@
 
 
 #import "MJAccessibilityUtils.h"
+#import <AppKit/AppKit.h>
 // #import "HSLogger.h"
 
 extern Boolean AXAPIEnabled(void);
@@ -33,9 +34,16 @@ BOOL MJAccessibilityIsEnabled(void) {
 
 void MJAccessibilityOpenPanel(void) {
     if (AXIsProcessTrustedWithOptions != NULL) {
+        // Register this exact bundle/signature in TCC before opening System Settings.
         AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{(__bridge id)kAXTrustedCheckOptionPrompt: @YES});
     }
-    else {
+    if (@available(macOS 13.0, *)) {
+        NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"];
+        if (url && [[NSWorkspace sharedWorkspace] openURL:url]) {
+            return;
+        }
+    }
+    if (AXIsProcessTrustedWithOptions == NULL) {
         static NSString* script = @"tell application \"System Preferences\"\nactivate\nset current pane to pane \"com.apple.preference.universalaccess\"\nend tell";
         [[[NSAppleScript alloc] initWithSource:script] executeAndReturnError:nil];
     }

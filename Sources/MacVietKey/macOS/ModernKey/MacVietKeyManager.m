@@ -317,6 +317,7 @@ didFinishDownloadingToURL:(NSURL *)location {
                 return;
             }
             [[NSUserDefaults standardUserDefaults] setObject:self.targetVersion forKey:@"JustUpdatedToVersion"];
+            [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"NeedsAccessibilityRefreshAfterUpdate"];
             [[NSUserDefaults standardUserDefaults] synchronize];
             [self relaunchAppAfterExit:targetApp stagingDir:stagingDir alreadyReplaced:YES];
         });
@@ -325,6 +326,7 @@ didFinishDownloadingToURL:(NSURL *)location {
 
     dispatch_async(dispatch_get_main_queue(), ^{
         [[NSUserDefaults standardUserDefaults] setObject:self.targetVersion forKey:@"JustUpdatedToVersion"];
+            [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"NeedsAccessibilityRefreshAfterUpdate"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self relaunchAppAfterExit:targetApp stagingDir:stagingDir alreadyReplaced:NO extractedApp:extractedApp];
     });
@@ -483,8 +485,11 @@ static dispatch_source_t  watchdogTimer = NULL;
     if (_isInited)
         return true;
     
-    //init modernKey
-    MacVietKeyInit();
+    static BOOL didInitEngine = NO;
+    if (!didInitEngine) {
+        MacVietKeyInit();
+        didInitEngine = YES;
+    }
     
     // Create an event tap. We are interested in key presses.
     eventMask = ((1 << kCGEventKeyDown) |
@@ -503,30 +508,43 @@ static dispatch_source_t  watchdogTimer = NULL;
                                 NULL);
     
     if (!eventTap) {
-        
-        fprintf(stderr, "failed to create event tap\n");
+        NSLog(@"[MacVietKey] CGEventTapCreate returned NULL. Accessibility permission is unavailable or stale.");
         return NO;
     }
     
-    _isInited = YES;
-    
-    // Create a run loop source.
+    // Create a run loop source. A NULL source must not be treated as a running input engine.
     runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0);
+    if (!runLoopSource) {
+        CFMachPortInvalidate(eventTap);
+        CFRelease(eventTap);
+        eventTap = NULL;
+        NSLog(@"[MacVietKey] CFMachPortCreateRunLoopSource failed.");
+        return NO;
+    }
     
-    // Add to the current run loop.
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, kCFRunLoopCommonModes);
-    
-    // Enable the event tap.
+    CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
     CGEventTapEnable(eventTap, true);
+    if (!CGEventTapIsEnabled(eventTap)) {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
+        CFRelease(runLoopSource);
+        runLoopSource = NULL;
+        CFMachPortInvalidate(eventTap);
+        CFRelease(eventTap);
+        eventTap = NULL;
+        NSLog(@"[MacVietKey] CGEventTap failed to enable.");
+        return NO;
+    }
+
+    _isInited = YES;
     [self startWatchdog];
-    
+    NSLog(@"[MacVietKey] Keyboard EventTap enabled successfully.");
     return YES;
 }
 
 +(BOOL)stopEventTap {
     [self stopWatchdog];
     if (_isInited) { //release all object
-        CFRunLoopRemoveSource(CFRunLoopGetCurrent(), runLoopSource, kCFRunLoopCommonModes);
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
         CFRelease(runLoopSource);
         runLoopSource = nil;
         
