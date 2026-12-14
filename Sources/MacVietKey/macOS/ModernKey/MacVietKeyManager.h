@@ -25,6 +25,11 @@ typedef void (^CheckNewVersionCallback)(void);
 +(void)startWatchdog;
 +(void)stopWatchdog;
 
+// IMK mode (MacVietKeyIM input source, unaffected by Secure Event Input)
++(BOOL)installIMKIfNeeded;
++(BOOL)setIMKModeEnabled:(BOOL)enabled;
++(BOOL)isIMKModeActive;
+
 +(NSArray*)getTableCodes;
 
 +(NSString*)getBuildDate;

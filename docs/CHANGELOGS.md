@@ -1,5 +1,16 @@
 # MacVietKey — Changelog
 
+## v2.3.0 (2026-12-14) — Chế Độ InputMethodKit (IMK) Vượt Secure Event Input
+-----------------------------------------------------------------------------
+- [NEW] Tích hợp front-end **InputMethodKit (`MacVietKeyIM.app`)**:
+  * Đóng gói trong `Contents/Library/InputMethods/MacVietKeyIM.app`, tự động cài đặt vào `~/Library/Input Methods/` và đăng ký qua `TISRegisterInputSource`.
+  * Sử dụng trực tiếp engine C++ của MacVietKey (Telex, VNI, Simple Telex, kiểm tra chính tả, gõ tắt) ở tầng Text Input Manager, **không bị `IsSecureEventInputEnabled` chặn**.
+- [IMPROVE] Tự động chuyển đổi sang IMK khi `Secure Event Input` bị giữ kẹt (tuỳ chọn `AutoIMKOnSecureInput`, mặc định tắt cho tới khi xác nhận trên máy thật):
+  * Khi Watchdog phát hiện ứng dụng khác (Zalo, Google Chrome, trình quản lý mật khẩu...) giữ `Secure Event Input` quá 3 giây, MacVietKey tự động chuyển sang `MacVietKeyIM` để người dùng vẫn gõ tiếng Việt bình thường và tự động chuyển về `CGEventTap` khi khoá được nhả.
+  * Thêm mục **"Chế độ IMK (vượt Secure Input)"** trên menu bar để bật/tắt thủ công bất cứ lúc nào.
+  * `MacVietKeyCallback` tự động pass-through khi `_isIMKInputSourceActive` bật, đảm bảo không bao giờ gõ trùng ký tự.
+- [VERSION] Phát hành v2.3.0 (build 57), Universal 2 Binary (`arm64` + `x86_64`) tương thích macOS 11+.
+
 ## v2.2.6 (2026-12-14) — Khắc Phục Triệt Để Lỗi Mất Bộ Gõ Sau ~1 Giờ & Self-Healing EventTap
 ------------------------------------------------------------------------------------------
 - [FIX] Loại bỏ toàn bộ I/O và XPC khỏi đường nóng xử lý phím (`MacVietKeyCallback` / `fillData`):

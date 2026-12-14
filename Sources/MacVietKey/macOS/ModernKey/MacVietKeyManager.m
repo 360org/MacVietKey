@@ -727,6 +727,86 @@ static NSString*          _lastSecureInputAppName = nil;
     return YES;
 }
 
+#pragma mark -IMK mode
+static NSString *const kIMKSourceID = @"com.vuahethong.inputmethod.MacVietKey";
+
++(NSString*)installedIMKPath {
+    return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Input Methods/MacVietKeyIM.app"];
+}
+
++(TISInputSourceRef)copyIMKInputSource CF_RETURNS_RETAINED {
+    NSDictionary *filter = @{ (__bridge NSString *)kTISPropertyInputSourceID: kIMKSourceID };
+    CFArrayRef list = TISCreateInputSourceList((__bridge CFDictionaryRef)filter, true);
+    TISInputSourceRef src = NULL;
+    if (list && CFArrayGetCount(list) > 0) {
+        src = (TISInputSourceRef)CFRetain(CFArrayGetValueAtIndex(list, 0));
+    }
+    if (list) CFRelease(list);
+    return src;
+}
+
++(BOOL)installIMKIfNeeded {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *embedded = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:@"Contents/Library/InputMethods/MacVietKeyIM.app"];
+    if (![fm fileExistsAtPath:embedded]) return NO;
+    NSString *dst = [self installedIMKPath];
+    NSString *embVer = [[NSBundle bundleWithPath:embedded] objectForInfoDictionaryKey:@"CFBundleVersion"];
+    NSString *dstVer = [fm fileExistsAtPath:dst] ? [[NSDictionary dictionaryWithContentsOfFile:[dst stringByAppendingPathComponent:@"Contents/Info.plist"]] objectForKey:@"CFBundleVersion"] : nil;
+    if (![embVer isEqualToString:dstVer]) {
+        // Restart the old IMK server so the new binary is loaded on next activation.
+        [[NSRunningApplication runningApplicationsWithBundleIdentifier:kIMKSourceID] makeObjectsPerformSelector:@selector(terminate)];
+        [fm createDirectoryAtPath:[dst stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
+        [fm removeItemAtPath:dst error:nil];
+        NSError *err = nil;
+        if (![fm copyItemAtPath:embedded toPath:dst error:&err]) {
+            NSLog(@"[MacVietKey] Install MacVietKeyIM.app failed: %@", err);
+            return NO;
+        }
+    }
+    OSStatus st = TISRegisterInputSource((__bridge CFURLRef)[NSURL fileURLWithPath:dst]);
+    if (st != noErr) NSLog(@"[MacVietKey] TISRegisterInputSource returned %d", (int)st);
+    return YES;
+}
+
++(BOOL)setIMKModeEnabled:(BOOL)enabled {
+    if (enabled) {
+        [self installIMKIfNeeded];
+        // imklaunchagent does not reliably spawn ad-hoc signed input methods (requestIMKXPCEndpointInvalid);
+        // start the IMK server ourselves so its endpoint exists before the source is selected.
+        if ([NSRunningApplication runningApplicationsWithBundleIdentifier:kIMKSourceID].count == 0) {
+            NSWorkspaceOpenConfiguration *cfg = [NSWorkspaceOpenConfiguration configuration];
+            cfg.activates = NO;
+            [[NSWorkspace sharedWorkspace] openApplicationAtURL:[NSURL fileURLWithPath:[self installedIMKPath]]
+                                                  configuration:cfg completionHandler:nil];
+            [NSThread sleepForTimeInterval:0.3];
+        }
+        TISInputSourceRef src = [self copyIMKInputSource];
+        if (!src) return NO;
+        TISEnableInputSource(src);
+        OSStatus st = TISSelectInputSource(src);
+        CFRelease(src);
+        RefreshCurrentInputSourceLanguage();
+        return st == noErr;
+    }
+    // Back to a plain ASCII keyboard layout; the EventTap engine takes over again.
+    TISInputSourceRef ascii = TISCopyCurrentASCIICapableKeyboardLayoutInputSource();
+    if (ascii) {
+        TISSelectInputSource(ascii);
+        CFRelease(ascii);
+    }
+    RefreshCurrentInputSourceLanguage();
+    return YES;
+}
+
++(BOOL)isIMKModeActive {
+    TISInputSourceRef cur = TISCopyCurrentKeyboardInputSource();
+    if (!cur) return NO;
+    NSString *sid = (__bridge NSString *)TISGetInputSourceProperty(cur, kTISPropertyInputSourceID);
+    BOOL active = [sid isEqualToString:kIMKSourceID];
+    CFRelease(cur);
+    return active;
+}
+
 +(NSArray*)getTableCodes {
     return [[NSArray alloc] initWithObjects:
             @"Unicode",

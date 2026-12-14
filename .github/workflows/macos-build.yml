@@ -29,7 +29,7 @@ jobs:
         if [[ "${{ github.ref }}" == refs/tags/* ]]; then
           echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
         else
-          echo "VERSION=v2.2.6" >> $GITHUB_ENV
+          echo "VERSION=v2.3.0" >> $GITHUB_ENV
         fi
 
     - name: Build & Run Vietnamese Engine Test Suite
@@ -46,6 +46,10 @@ jobs:
         ./tests/test_runner
         file tests/test_runner
         lipo -info tests/test_runner
+        clang++ -std=c++14 -fobjc-arc -DMVK_IMK_TEST -Wno-deprecated-declarations -I Sources/MacVietKey/engine \
+          Sources/MacVietKey/macOS/MacVietKeyIM/main.mm tests/test_imk.mm Sources/MacVietKey/engine/*.cpp \
+          -framework Cocoa -framework InputMethodKit -framework Carbon -o tests/test_imk
+        ./tests/test_imk
 
     - name: Build MacVietKey App Bundle (Universal 2 Binary)
       run: |
@@ -94,7 +98,7 @@ jobs:
               -e 's/\$(PRODUCT_NAME)/MacVietKey/g' \
               -e 's/\$(PRODUCT_BUNDLE_IDENTIFIER)/com.vuahethong.vuaoffice.macvietkey/g' \
               -e "s/\$(MARKETING_VERSION)/${VER_NUM}/g" \
-              -e 's/\$(CURRENT_PROJECT_VERSION)/56/g' \
+              -e 's/\$(CURRENT_PROJECT_VERSION)/57/g' \
               -e 's/\$(MACOSX_DEPLOYMENT_TARGET)/11.0/g' \
               -e 's/\$(DEVELOPMENT_LANGUAGE)/vi/g' \
               Sources/MacVietKey/macOS/ModernKey/Info.plist > "$APP_BUNDLE/Contents/Info.plist"
@@ -112,6 +116,9 @@ jobs:
           -o "$HELPER_BUNDLE/Contents/MacOS/MacVietKeyHelper"
         cp Sources/MacVietKey/macOS/MacVietKeyHelper/Info.plist "$HELPER_BUNDLE/Contents/Info.plist"
         codesign --force --deep --sign - -i com.vuahethong.vuaoffice.macvietkey.helper -r='designated => identifier "com.vuahethong.vuaoffice.macvietkey.helper"' "$HELPER_BUNDLE"
+
+        # Build & embed MacVietKeyIM.app (InputMethodKit mode, works under Secure Input)
+        bash scripts/build_imk.sh "$APP_BUNDLE" "${VERSION#v}" 57
 
     - name: Sign & Verify Mach-O Architecture
       run: |

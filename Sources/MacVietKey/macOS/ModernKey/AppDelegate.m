@@ -81,6 +81,8 @@ extern bool convertToolDontAlertWhenCompleted;
     NSMenu *theMenu;
 
     NSMenuItem* mnuSecureInputWarning;
+    NSMenuItem* mnuIMKMode;
+    BOOL imkAutoSwitched;
     NSMenuItem* menuInputMethod;
     
     NSMenuItem* mnuTelex;
@@ -292,6 +294,8 @@ extern bool convertToolDontAlertWhenCompleted;
     BOOL runOnStartupVal = [[NSUserDefaults standardUserDefaults] integerForKey:@"RunOnStartup"] ? YES : NO;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         [appDelegate setRunOnStartup:runOnStartupVal];
+        [MacVietKeyManager installIMKIfNeeded];
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshIMKMenuState]; });
     });
 
     // Show post-update confirmation if just auto-updated
@@ -367,6 +371,7 @@ extern bool convertToolDontAlertWhenCompleted;
     [theMenu addItemWithTitle:@"Giới thiệu" action:@selector(onAboutSelected) keyEquivalent:@""];
     [theMenu addItem:[NSMenuItem separatorItem]];
     
+    mnuIMKMode = [theMenu addItemWithTitle:@"Chế độ IMK (vượt Secure Input)" action:@selector(onToggleIMKMode) keyEquivalent:@""];
     [theMenu addItemWithTitle:@"Khởi động lại bộ gõ (Rehook)" action:@selector(onRehookEventTap) keyEquivalent:@""];
     [theMenu addItemWithTitle:@"Thoát" action:@selector(terminate:) keyEquivalent:@"q"];
     
@@ -747,13 +752,41 @@ extern bool convertToolDontAlertWhenCompleted;
 -(void)updateSecureInputWarning:(NSString *)appName {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (mnuSecureInputWarning == nil) return;
+        // Auto IMK: when Secure Input blocks the EventTap, hand typing over to the MacVietKeyIM input source.
+        // ponytail: opt-in until IMK is confirmed on real machines; an IMK source that fails to start blocks all typing.
+        BOOL autoIMK = [[NSUserDefaults standardUserDefaults] boolForKey:@"AutoIMKOnSecureInput"];
         if (appName.length > 0) {
             [mnuSecureInputWarning setTitle:[NSString stringWithFormat:@"⚠ Secure Input đang khoá bởi: %@", appName]];
             [mnuSecureInputWarning setHidden:NO];
+            if (autoIMK && vLanguage == 1 && ![MacVietKeyManager isIMKModeActive] && [MacVietKeyManager setIMKModeEnabled:YES]) {
+                imkAutoSwitched = YES;
+                NSLog(@"[MacVietKey] Secure Input held by %@ — switched to IMK mode", appName);
+            }
         } else {
             [mnuSecureInputWarning setHidden:YES];
+            if (imkAutoSwitched && [MacVietKeyManager isIMKModeActive]) {
+                [MacVietKeyManager setIMKModeEnabled:NO];
+                NSLog(@"[MacVietKey] Secure Input released — back to EventTap mode");
+            }
+            imkAutoSwitched = NO;
         }
+        [self refreshIMKMenuState];
     });
+}
+
+-(void)refreshIMKMenuState {
+    [mnuIMKMode setState:[MacVietKeyManager isIMKModeActive] ? NSControlStateValueOn : NSControlStateValueOff];
+}
+
+-(void)onToggleIMKMode {
+    BOOL enable = ![MacVietKeyManager isIMKModeActive];
+    imkAutoSwitched = NO;
+    if (![MacVietKeyManager setIMKModeEnabled:enable] && enable) {
+        [MacVietKeyManager showMessage:nil
+                               message:@"Chưa bật được chế độ IMK"
+                                subMsg:@"Vào Cài đặt hệ thống → Bàn phím → Nguồn nhập (Input Sources), bấm '+' và thêm 'MacVietKey' (Tiếng Việt), sau đó chọn lại mục này."];
+    }
+    [self refreshIMKMenuState];
 }
 
 -(void)onRehookEventTap {
@@ -807,6 +840,7 @@ extern bool convertToolDontAlertWhenCompleted;
 -(void)receiveInputSourceChangedNote: (NSNotification*)note {
     dispatch_async(dispatch_get_main_queue(), ^{
         RefreshCurrentInputSourceLanguage();
+        [self refreshIMKMenuState];
     });
 }
 

@@ -88,14 +88,18 @@ extern "C" {
     
     NSString* _frontMostApp = @"UnknownApp";
     static BOOL _isEnglishInputSource = YES;
+    BOOL _isIMKInputSourceActive = NO;
     void queryFrontMostApp();
 
     void RefreshCurrentInputSourceLanguage() {
         TISInputSourceRef isource = TISCopyCurrentKeyboardInputSource();
         if (isource == NULL) {
             _isEnglishInputSource = YES;
+            _isIMKInputSourceActive = NO;
             return;
         }
+        CFStringRef sourceID = (CFStringRef)TISGetInputSourceProperty(isource, kTISPropertyInputSourceID);
+        _isIMKInputSourceActive = sourceID != NULL && CFStringCompare(sourceID, CFSTR("com.vuahethong.inputmethod.MacVietKey"), 0) == kCFCompareEqualTo;
         BOOL isEnglish = YES;
         CFArrayRef languages = (CFArrayRef)TISGetInputSourceProperty(isource, kTISPropertyInputSourceLanguages);
         if (languages != NULL && CFArrayGetCount(languages) > 0) {
@@ -565,6 +569,10 @@ extern "C" {
             vLanguage = 0;
         if (HAS_BEEP(vSwitchKeyStatus))
             NSBeep();
+        // Switching to English while the IMK source is active means leaving IMK too.
+        if (vLanguage == 0 && _isIMKInputSourceActive) {
+            [MacVietKeyManager setIMKModeEnabled:NO];
+        }
         [appDelegate onImputMethodChanged:YES];
         startNewSession();
     }
@@ -692,6 +700,11 @@ extern "C" {
                 _lastFlag = 0;
                 _hasJustUsedHotKey = false;
             }
+        }
+
+        // IMK mode: MacVietKeyIM input source does the typing; hotkeys above still work, never process twice.
+        if (_isIMKInputSourceActive) {
+            return event;
         }
 
         // Also check correct event hooked

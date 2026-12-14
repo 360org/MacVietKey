@@ -1,5 +1,11 @@
 # MacVietKey Change Log
 
+##### Version 2.3.0: (14/12/2026) — Thêm chế độ InputMethodKit (IMK) vượt Secure Event Input
+- **Chế độ IMK vượt Secure Input (`MacVietKeyIM.app`):** Bổ sung Input Source hệ thống (`com.vuahethong.inputmethod.MacVietKey`) cài tự động vào `~/Library/Input Methods/MacVietKeyIM.app` dùng chung bộ máy tiếng Việt (Telex, VNI, Simple Telex, chính tả, gõ tắt).
+- **Tự động chuyển đổi (tuỳ chọn, mặc định tắt):** Đặt `defaults write com.vuahethong.vuaoffice.macvietkey AutoIMKOnSecureInput -bool YES` để MacVietKey tự chuyển sang IMK khi ứng dụng khác giữ kẹt `Secure Event Input` quá 3 giây và tự trả về EventTap khi khoá được nhả.
+- **Lần đầu bật IMK:** macOS yêu cầu xác nhận nguồn nhập bên thứ ba trong Cài đặt hệ thống → Bàn phím → Nguồn nhập.
+- **Chống gõ lặp & bật/tắt nhanh:** EventTap tự động bỏ qua (`_isIMKInputSourceActive`) khi IMK đang chạy; bổ sung mục **"Chế độ IMK (vượt Secure Input)"** ngay trên menu bar.
+
 ##### Version 2.2.6: (14/12/2026) — Sửa dứt điểm lỗi mất gõ tiếng Việt sau ~1 giờ hoạt động
 - **Triệt tiêu nghẽn Main Thread trong EventTap callback:** Loại bỏ lệnh ghi LaunchAgent & XPC `SMAppService` khỏi `fillData` (chỉ chạy lúc khởi động/đổi tuỳ chọn ở luồng nền), và cache nguồn nhập ngôn ngữ qua `kTISNotifySelectedKeyboardInputSourceChanged` thay vì gọi IPC `TISCopyCurrentKeyboardInputSource()` 2 lần cho mỗi phím bấm.
 - **Self-Healing EventTap & chống App Nap:** Nâng cấp Watchdog tự động kiểm tra `CFMachPortIsValid`, tự tái tạo hoàn toàn `CGEventTap` (`recreateEventTap`) khi Mach port chết hoặc timeout lặp lại; giữ hoạt động `NSActivityLatencyCritical` + `NSAppSleepDisabled` chống App Nap.
