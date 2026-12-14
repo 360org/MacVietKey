@@ -1,5 +1,20 @@
 # MacVietKey — Changelog
 
+## v2.2.6 (2026-12-14) — Khắc Phục Triệt Để Lỗi Mất Bộ Gõ Sau ~1 Giờ & Self-Healing EventTap
+------------------------------------------------------------------------------------------
+- [FIX] Loại bỏ toàn bộ I/O và XPC khỏi đường nóng xử lý phím (`MacVietKeyCallback` / `fillData`):
+  * Tách `[self setRunOnStartup:]` khỏi `fillData` (chỉ đồng bộ bất đồng bộ trên background queue lúc khởi động hoặc khi người dùng thay đổi tuỳ chọn "Khởi động cùng macOS"), ngăn chặn tình trạng ghi file plist + XPC `SMAppService`/`SMLoginItemSetEnabled` làm treo Main Thread khi bấm `Ctrl + Space` hoặc chuyển ứng dụng.
+  * Thay thế gọi `TISCopyCurrentKeyboardInputSource()` và `[currentLanguage isLike:@"en"]` trên từng phím KeyDown/KeyUp bằng biến cache cập nhật theo thông báo `kTISNotifySelectedKeyboardInputSourceChanged`, giảm độ trễ callback xuống mức micro-giây và sửa lỗi rò rỉ `TISInputSourceRef`.
+  * Sửa lỗi mask `vLanguage = (_languageTemp & 0x01)` trong `OnActiveAppChanged()`.
+- [IMPROVE] Watchdog tự phục hồi (Self-Healing EventTap) & chống App Nap:
+  * Kiểm tra cả `CFMachPortIsValid(eventTap)`, `CGEventTapIsEnabled(eventTap)` và đếm chuỗi `kCGEventTapDisabledByTimeout` lặp lại để tự động huỷ và tái tạo hoàn toàn `CGEventTap` (`recreateEventTap`) thay vì chỉ gọi `CGEventTapEnable`.
+  * Kích hoạt `NSProcessInfo` activity (`NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical`) cùng khoá `NSAppSleepDisabled` trong `Info.plist` ngăn macOS đưa tiến trình nền `LSUIElement` vào App Nap.
+  * Bổ sung lắng nghe đủ sự kiện khoá/mở khoá màn hình (`com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`), tắt/bật màn hình (`NSWorkspaceScreensDidSleepNotification` / `NSWorkspaceScreensDidWakeNotification`) và chuyển phiên (`NSWorkspaceSessionDidBecomeActiveNotification`) để tự động rehook và reset trạng thái phím.
+  * Thêm mục **"Khởi động lại bộ gõ (Rehook)"** ngay trên menu bar để khôi phục nhanh tức thì không cần thoát ứng dụng.
+- [NEW] Cảnh báo trực quan khi macOS Secure Event Input đang chặn bộ gõ:
+  * Watchdog kiểm tra `IsSecureEventInputEnabled()` và đọc `kCGSSessionSecureInputPID` (bỏ qua khi màn hình đang khoá); nếu một ứng dụng (như Zalo, Google Chrome, trình quản lý mật khẩu) giữ Secure Input quá 3 giây, menu bar MacVietKey tự hiển thị cảnh báo ghi rõ tên ứng dụng đang khoá bàn phím và tự phục hồi ngay khi ứng dụng đó nhả khoá.
+- [VERSION] Phát hành v2.2.6 (build 56), giữ nguyên Universal Binary cho Apple Silicon (`arm64`) và Mac Intel (`x86_64`).
+
 ## v2.2.5 (2026-12-12) — Khắc Phục EventTap Không Hoạt Động & Tự Phục Hồi Quyền Trợ Năng
 -----------------------------------------------------------------------------------
 - [FIX] Sửa lỗi biểu tượng MacVietKey xuất hiện ở thanh menu nhưng không thể gõ tiếng Việt:

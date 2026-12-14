@@ -303,7 +303,19 @@
 
       <article class="release-card">
         <div class="release-header">
-          <div class="version-tag"><span>v2.2.5</span><span class="badge-latest">MỚI NHẤT</span></div>
+          <div class="version-tag"><span>v2.2.6</span><span class="badge-latest">MỚI NHẤT</span></div>
+          <div class="release-date">Phát hành: 14 Tháng 12, 2026</div>
+        </div>
+        <ul class="changes-list">
+          <li><span class="tag tag-fix">ZERO-LATENCY</span><span><strong>Khắc phục triệt để lỗi mất bộ gõ sau ~1 giờ hoạt động.</strong> Tách ghi LaunchAgent/XPC <code>SMAppService</code> khỏi <code>fillData</code> và thay thế gọi IPC <code>TISCopyCurrentKeyboardInputSource()</code> trên mỗi phím bằng cache sự kiện <code>kTISNotifySelectedKeyboardInputSourceChanged</code>, loại bỏ hoàn toàn nguyên nhân timeout EventTap trên macOS 14/15.</span></li>
+          <li><span class="tag tag-improve">SELF-HEALING</span><span><strong>Watchdog tự tái tạo EventTap &amp; chống App Nap.</strong> Tự kiểm tra <code>CFMachPortIsValid</code>, tái tạo mới hoàn toàn <code>CGEventTap</code> khi port chết, khoá <code>NSAppSleepDisabled</code> + <code>NSActivityLatencyCritical</code>, và tự rehook sau khi mở khoá màn hình / bật lại màn hình. Thêm nút <em>Khởi động lại bộ gõ (Rehook)</em> ngay trên menu bar.</span></li>
+          <li><span class="tag tag-new">SECURE-INPUT</span><span><strong>Phát hiện &amp; chỉ đích danh ứng dụng giữ Secure Input.</strong> Khi ứng dụng khác (như Zalo, Chrome hay trình quản lý mật khẩu) giữ khoá nhập bảo mật chặn <code>CGEventTap</code> quá 3 giây, menu bar hiển thị rõ tên ứng dụng đang khoá và tự reset ngay khi khoá được nhả.</span></li>
+        </ul>
+      </article>
+
+      <article class="release-card">
+        <div class="release-header">
+          <div class="version-tag"><span>v2.2.5</span></div>
           <div class="release-date">Phát hành: 12 Tháng 12, 2026</div>
         </div>
         <ul class="changes-list">
@@ -312,12 +324,11 @@
         </ul>
       </article>
 
-      <!-- Version 2.2.5 -->
+      <!-- Version 2.2.4 -->
       <article class="release-card">
         <div class="release-header">
           <div class="version-tag">
-            <span>v2.2.5</span>
-            <span class="badge-latest">MỚI NHẤT</span>
+            <span>v2.2.4</span>
           </div>
           <div class="release-date">Phát hành chính thức: 27 Tháng 11, 2026</div>
         </div>
