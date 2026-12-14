@@ -1,5 +1,12 @@
 # MacVietKey — Changelog
 
+## v2.3.1 (2026-12-14) — Nhật Ký Secure Input & Đính Chính Chế Độ IMK
+----------------------------------------------------------------------
+- [NEW] Nhật ký Secure Input: Watchdog ghi mỗi lần Secure Input chuyển bật/tắt (`ON`/`OFF`), ứng dụng macOS báo đang giữ khoá, ứng dụng đang đứng trước và 8 lần chuyển ứng dụng gần nhất vào `~/Library/Logs/MacVietKey/SecureInput.log` (còn lại sau khi khởi động lại máy).
+- [FIX] Đính chính v2.3.0: khi Secure Input bật, macOS vô hiệu hoá mọi Input Method bên thứ ba và ép về bàn phím ASCII, nên chế độ IMK **không** vượt được Secure Input. Đổi tên mục menu thành "Chế độ IMK (bộ gõ hệ thống)"; tuỳ chọn `AutoIMKOnSecureInput` vẫn mặc định tắt.
+- [SECURITY] Gỡ log từng phím bấm (`[MacVietKeyIM] key=...`) và log client của `MacVietKeyIM` khỏi bản phát hành.
+- [VERSION] Phát hành v2.3.1 (build 58), Universal 2 Binary (`arm64` + `x86_64`), macOS 11+.
+
 ## v2.3.0 (2026-12-14) — Chế Độ InputMethodKit (IMK) Vượt Secure Event Input
 -----------------------------------------------------------------------------
 - [NEW] Tích hợp front-end **InputMethodKit (`MacVietKeyIM.app`)**:
