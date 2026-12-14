@@ -9,6 +9,7 @@
   * Khi Watchdog phát hiện ứng dụng khác (Zalo, Google Chrome, trình quản lý mật khẩu...) giữ `Secure Event Input` quá 3 giây, MacVietKey tự động chuyển sang `MacVietKeyIM` để người dùng vẫn gõ tiếng Việt bình thường và tự động chuyển về `CGEventTap` khi khoá được nhả.
   * Thêm mục **"Chế độ IMK (vượt Secure Input)"** trên menu bar để bật/tắt thủ công bất cứ lúc nào.
   * `MacVietKeyCallback` tự động pass-through khi `_isIMKInputSourceActive` bật, đảm bảo không bao giờ gõ trùng ký tự.
+- [NEW] Nhật ký Secure Input: ghi thời điểm bật/tắt, ứng dụng đang đứng trước và 8 lần chuyển ứng dụng gần nhất vào `~/Library/Logs/MacVietKey/SecureInput.log`.
 - [VERSION] Phát hành v2.3.0 (build 57), Universal 2 Binary (`arm64` + `x86_64`) tương thích macOS 11+.
 
 ## v2.2.6 (2026-12-14) — Khắc Phục Triệt Để Lỗi Mất Bộ Gõ Sau ~1 Giờ & Self-Healing EventTap

@@ -453,6 +453,7 @@ static CFAbsoluteTime     _lastTimeoutTime = 0;
 static BOOL               _recreateScheduled = NO;
 
 static int                _secureInputStuckSeconds = 0;
+static NSMutableArray<NSString*> *_recentAppActivations = nil;
 static BOOL               _secureInputActiveNotified = NO;
 static NSString*          _lastSecureInputAppName = nil;
 
@@ -545,6 +546,34 @@ static NSString*          _lastSecureInputAppName = nil;
     return @"Ứng dụng hệ thống";
 }
 
++(NSString*)nowString {
+    static NSDateFormatter *fmt;
+    if (!fmt) { fmt = [NSDateFormatter new]; fmt.dateFormat = @"yyyy-MM-dd HH:mm:ss"; }
+    return [fmt stringFromDate:[NSDate date]];
+}
+
+// Keep the last few app switches so a Secure Input "ON" entry shows what the user just did.
++(void)recordAppActivation:(NSString*)name {
+    if (!_recentAppActivations) _recentAppActivations = [NSMutableArray array];
+    [_recentAppActivations addObject:[NSString stringWithFormat:@"%@ %@", [[self nowString] substringFromIndex:11], name ?: @"?"]];
+    if (_recentAppActivations.count > 8) [_recentAppActivations removeObjectAtIndex:0];
+}
+
+// Secure Input transitions go to the system log and to ~/Library/Logs/MacVietKey/SecureInput.log (survives restarts).
++(void)logSecureInputTransition:(NSString*)message {
+    NSString *line = [NSString stringWithFormat:@"%@ %@\n", [self nowString], message];
+    NSLog(@"[MacVietKey SecureInput] %@", message);
+    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/MacVietKey"];
+    NSString *path = [dir stringByAppendingPathComponent:@"SecureInput.log"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    if (![fm fileExistsAtPath:path]) [fm createFileAtPath:path contents:nil attributes:nil];
+    NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
+    [fh seekToEndOfFile];
+    [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+    [fh closeFile];
+}
+
 +(void)startWatchdog {
     if (watchdogTimer != NULL) return;
     watchdogTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
@@ -574,6 +603,12 @@ static NSString*          _lastSecureInputAppName = nil;
             // Detect stuck Secure Event Input (e.g. Zalo, Chrome password field, password managers)
             NSString *secApp = [self currentSecureInputAppName];
             if (secApp != nil) {
+                if (_secureInputStuckSeconds == 0) {
+                    NSRunningApplication *front = [NSWorkspace sharedWorkspace].frontmostApplication;
+                    [self logSecureInputTransition:[NSString stringWithFormat:@"ON  securePID-app=%@ frontmost=%@ (%@) recent-apps=[%@]",
+                        secApp, front.localizedName, front.bundleIdentifier,
+                        [_recentAppActivations componentsJoinedByString:@" > "] ?: @""]];
+                }
                 _secureInputStuckSeconds++;
                 if (_secureInputStuckSeconds >= 3 &&
                     (!_secureInputActiveNotified || ![_lastSecureInputAppName isEqualToString:secApp])) {
@@ -583,6 +618,8 @@ static NSString*          _lastSecureInputAppName = nil;
                     [appDelegate updateSecureInputWarning:secApp];
                 }
             } else if (_secureInputStuckSeconds > 0) {
+                [self logSecureInputTransition:[NSString stringWithFormat:@"OFF after ~%ds (frontmost=%@)",
+                    _secureInputStuckSeconds, [NSWorkspace sharedWorkspace].frontmostApplication.localizedName]];
                 _secureInputStuckSeconds = 0;
                 if (_secureInputActiveNotified) {
                     _secureInputActiveNotified = NO;

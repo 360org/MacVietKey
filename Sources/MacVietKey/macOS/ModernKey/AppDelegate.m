@@ -851,6 +851,8 @@ extern bool convertToolDontAlertWhenCompleted;
 -(void)activeAppChanged: (NSNotification*)note {
     extern void queryFrontMostApp(void);
     queryFrontMostApp();
+    NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+    [MacVietKeyManager recordAppActivation:app.localizedName];
     if (vUseSmartSwitchKey && [MacVietKeyManager isInited]) {
         OnActiveAppChanged();
     }

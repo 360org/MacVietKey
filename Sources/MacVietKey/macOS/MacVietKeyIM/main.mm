@@ -60,7 +60,11 @@ static void AppendEngineChar(NSMutableString *out, Uint32 data) {
     return NSEventMaskKeyDown | NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown;
 }
 
-- (void)activateServer:(id)sender { MacVietKeyIMLoadSettings(); startNewSession(); }
+- (void)activateServer:(id)sender {
+    NSLog(@"[MacVietKeyIM] activateServer client=%@", [sender bundleIdentifier]);
+    MacVietKeyIMLoadSettings();
+    startNewSession();
+}
 - (void)deactivateServer:(id)sender { startNewSession(); }
 - (void)commitComposition:(id)sender { startNewSession(); }
 
@@ -78,6 +82,7 @@ static void AppendEngineChar(NSMutableString *out, Uint32 data) {
     Uint8 caps = (f & NSEventModifierFlagShift) ? 1 : ((f & NSEventModifierFlagCapsLock) ? 2 : 0);
 
     vKeyHandleEvent(vKeyEvent::Keyboard, vKeyEventState::KeyDown, keyCode, caps, otherControl);
+    NSLog(@"[MacVietKeyIM] key=%d code=%d bs=%d new=%d", keyCode, pData->code, pData->backspaceCount, pData->newCharCount);
     if (pData->code == vDoNothing) return NO;
 
     BOOL isMacro = pData->code == vReplaceMaro;
@@ -126,6 +131,8 @@ int main(int argc, const char *argv[]) {
         static IMKServer *server;
         server = [[IMKServer alloc] initWithName:[b objectForInfoDictionaryKey:@"InputMethodConnectionName"]
                                 bundleIdentifier:b.bundleIdentifier];
+        NSLog(@"[MacVietKeyIM] server started name=%@ bundle=%@ ok=%d",
+              [b objectForInfoDictionaryKey:@"InputMethodConnectionName"], b.bundleIdentifier, server != nil);
         [NSApplication sharedApplication];
         [NSApp run];
     }

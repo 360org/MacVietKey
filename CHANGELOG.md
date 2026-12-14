@@ -6,6 +6,8 @@
 - **Lần đầu bật IMK:** macOS yêu cầu xác nhận nguồn nhập bên thứ ba trong Cài đặt hệ thống → Bàn phím → Nguồn nhập.
 - **Chống gõ lặp & bật/tắt nhanh:** EventTap tự động bỏ qua (`_isIMKInputSourceActive`) khi IMK đang chạy; bổ sung mục **"Chế độ IMK (vượt Secure Input)"** ngay trên menu bar.
 
+- **Nhật ký Secure Input:** Ghi lại chính xác thời điểm Secure Input bật/tắt, ứng dụng đang đứng trước và các ứng dụng vừa chuyển qua vào `~/Library/Logs/MacVietKey/SecureInput.log` để truy ra ứng dụng làm kẹt bàn phím.
+
 ##### Version 2.2.6: (14/12/2026) — Sửa dứt điểm lỗi mất gõ tiếng Việt sau ~1 giờ hoạt động
 - **Triệt tiêu nghẽn Main Thread trong EventTap callback:** Loại bỏ lệnh ghi LaunchAgent & XPC `SMAppService` khỏi `fillData` (chỉ chạy lúc khởi động/đổi tuỳ chọn ở luồng nền), và cache nguồn nhập ngôn ngữ qua `kTISNotifySelectedKeyboardInputSourceChanged` thay vì gọi IPC `TISCopyCurrentKeyboardInputSource()` 2 lần cho mỗi phím bấm.
 - **Self-Healing EventTap & chống App Nap:** Nâng cấp Watchdog tự động kiểm tra `CFMachPortIsValid`, tự tái tạo hoàn toàn `CGEventTap` (`recreateEventTap`) khi Mach port chết hoặc timeout lặp lại; giữ hoạt động `NSActivityLatencyCritical` + `NSAppSleepDisabled` chống App Nap.
