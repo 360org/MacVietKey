@@ -1,12 +1,15 @@
 # MacVietKey Change Log
 
+##### Version 2.3.1: (14/12/2026) — Nhật ký Secure Input & đính chính chế độ IMK
+- **Nhật ký Secure Input:** Ghi chính xác thời điểm Secure Input bật/tắt, ứng dụng đang đứng trước và 8 lần chuyển ứng dụng gần nhất vào `~/Library/Logs/MacVietKey/SecureInput.log` (giữ lại sau khi khởi động lại máy) để truy ra ứng dụng làm kẹt bàn phím.
+- **Đính chính chế độ IMK:** Kiểm chứng trên máy thật cho thấy khi Secure Input bật, macOS vô hiệu hoá mọi bộ gõ bên thứ ba (kể cả IMK) và ép về bàn phím ABC, nên IMK **không** vượt được Secure Input. Đổi tên mục menu thành **"Chế độ IMK (bộ gõ hệ thống)"**; cách khắc phục khi bị kẹt vẫn là khoá rồi mở màn hình bằng mật khẩu hoặc khởi động lại máy.
+- **Quyền riêng tư:** Gỡ bỏ ghi log từng phím bấm trong `MacVietKeyIM` (chỉ dùng khi chẩn đoán).
+
 ##### Version 2.3.0: (14/12/2026) — Thêm chế độ InputMethodKit (IMK) vượt Secure Event Input
 - **Chế độ IMK vượt Secure Input (`MacVietKeyIM.app`):** Bổ sung Input Source hệ thống (`com.vuahethong.inputmethod.MacVietKey`) cài tự động vào `~/Library/Input Methods/MacVietKeyIM.app` dùng chung bộ máy tiếng Việt (Telex, VNI, Simple Telex, chính tả, gõ tắt).
 - **Tự động chuyển đổi (tuỳ chọn, mặc định tắt):** Đặt `defaults write com.vuahethong.vuaoffice.macvietkey AutoIMKOnSecureInput -bool YES` để MacVietKey tự chuyển sang IMK khi ứng dụng khác giữ kẹt `Secure Event Input` quá 3 giây và tự trả về EventTap khi khoá được nhả.
 - **Lần đầu bật IMK:** macOS yêu cầu xác nhận nguồn nhập bên thứ ba trong Cài đặt hệ thống → Bàn phím → Nguồn nhập.
 - **Chống gõ lặp & bật/tắt nhanh:** EventTap tự động bỏ qua (`_isIMKInputSourceActive`) khi IMK đang chạy; bổ sung mục **"Chế độ IMK (vượt Secure Input)"** ngay trên menu bar.
-
-- **Nhật ký Secure Input:** Ghi lại chính xác thời điểm Secure Input bật/tắt, ứng dụng đang đứng trước và các ứng dụng vừa chuyển qua vào `~/Library/Logs/MacVietKey/SecureInput.log` để truy ra ứng dụng làm kẹt bàn phím.
 
 ##### Version 2.2.6: (14/12/2026) — Sửa dứt điểm lỗi mất gõ tiếng Việt sau ~1 giờ hoạt động
 - **Triệt tiêu nghẽn Main Thread trong EventTap callback:** Loại bỏ lệnh ghi LaunchAgent & XPC `SMAppService` khỏi `fillData` (chỉ chạy lúc khởi động/đổi tuỳ chọn ở luồng nền), và cache nguồn nhập ngôn ngữ qua `kTISNotifySelectedKeyboardInputSourceChanged` thay vì gọi IPC `TISCopyCurrentKeyboardInputSource()` 2 lần cho mỗi phím bấm.

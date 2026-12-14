@@ -371,7 +371,7 @@ extern bool convertToolDontAlertWhenCompleted;
     [theMenu addItemWithTitle:@"Giới thiệu" action:@selector(onAboutSelected) keyEquivalent:@""];
     [theMenu addItem:[NSMenuItem separatorItem]];
     
-    mnuIMKMode = [theMenu addItemWithTitle:@"Chế độ IMK (vượt Secure Input)" action:@selector(onToggleIMKMode) keyEquivalent:@""];
+    mnuIMKMode = [theMenu addItemWithTitle:@"Chế độ IMK (bộ gõ hệ thống)" action:@selector(onToggleIMKMode) keyEquivalent:@""];
     [theMenu addItemWithTitle:@"Khởi động lại bộ gõ (Rehook)" action:@selector(onRehookEventTap) keyEquivalent:@""];
     [theMenu addItemWithTitle:@"Thoát" action:@selector(terminate:) keyEquivalent:@"q"];
     

@@ -61,7 +61,6 @@ static void AppendEngineChar(NSMutableString *out, Uint32 data) {
 }
 
 - (void)activateServer:(id)sender {
-    NSLog(@"[MacVietKeyIM] activateServer client=%@", [sender bundleIdentifier]);
     MacVietKeyIMLoadSettings();
     startNewSession();
 }
@@ -82,7 +81,6 @@ static void AppendEngineChar(NSMutableString *out, Uint32 data) {
     Uint8 caps = (f & NSEventModifierFlagShift) ? 1 : ((f & NSEventModifierFlagCapsLock) ? 2 : 0);
 
     vKeyHandleEvent(vKeyEvent::Keyboard, vKeyEventState::KeyDown, keyCode, caps, otherControl);
-    NSLog(@"[MacVietKeyIM] key=%d code=%d bs=%d new=%d", keyCode, pData->code, pData->backspaceCount, pData->newCharCount);
     if (pData->code == vDoNothing) return NO;
 
     BOOL isMacro = pData->code == vReplaceMaro;
