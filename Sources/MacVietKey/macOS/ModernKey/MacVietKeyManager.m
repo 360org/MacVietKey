@@ -7,8 +7,13 @@
 //
 
 #import "MacVietKeyManager.h"
+#import "AppDelegate.h"
+#import <Carbon/Carbon.h>
 
+extern AppDelegate* appDelegate;
 extern void MacVietKeyInit(void);
+extern void ResetKeyEventState(void);
+extern void RefreshCurrentInputSourceLanguage(void);
 
 extern CGEventRef MacVietKeyCallback(CGEventTapProxy proxy,
                                   CGEventType type,
@@ -441,15 +446,103 @@ static CFMachPortRef      eventTap = NULL;
 static CGEventMask        eventMask;
 static CFRunLoopSourceRef runLoopSource = NULL;
 static dispatch_source_t  watchdogTimer = NULL;
+static id<NSObject>       _appNapActivity = nil;
+
+static int                _recentTimeoutCount = 0;
+static CFAbsoluteTime     _lastTimeoutTime = 0;
+static BOOL               _recreateScheduled = NO;
+
+static int                _secureInputStuckSeconds = 0;
+static BOOL               _secureInputActiveNotified = NO;
+static NSString*          _lastSecureInputAppName = nil;
+
++(void)beginAppNapPrevention {
+    if (_appNapActivity == nil) {
+        NSActivityOptions options = NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical;
+        _appNapActivity = [[NSProcessInfo processInfo] beginActivityWithOptions:options
+                                                                         reason:@"MacVietKey global keyboard EventTap"];
+    }
+}
+
++(void)endAppNapPrevention {
+    if (_appNapActivity != nil) {
+        [[NSProcessInfo processInfo] endActivity:_appNapActivity];
+        _appNapActivity = nil;
+    }
+}
 
 +(void)reenableEventTap {
-    if (eventTap != NULL) {
+    if (eventTap != NULL && CFMachPortIsValid(eventTap)) {
         CGEventTapEnable(eventTap, true);
     }
 }
 
++(void)handleEventTapDisabled:(CGEventType)type {
+    BOOL needRecreate = NO;
+    if (eventTap != NULL && CFMachPortIsValid(eventTap)) {
+        CGEventTapEnable(eventTap, true);
+        if (!CGEventTapIsEnabled(eventTap)) {
+            needRecreate = YES;
+        }
+    } else {
+        needRecreate = YES;
+    }
+
+    if (type == kCGEventTapDisabledByTimeout) {
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        if (now - _lastTimeoutTime < 10.0) {
+            _recentTimeoutCount++;
+        } else {
+            _recentTimeoutCount = 1;
+        }
+        _lastTimeoutTime = now;
+        if (_recentTimeoutCount >= 3) {
+            needRecreate = YES;
+        }
+    }
+
+    if (needRecreate && !_recreateScheduled) {
+        _recreateScheduled = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSLog(@"[MacVietKey] EventTap disabled (type %u, timeouts=%d), recreating tap...", (unsigned int)type, _recentTimeoutCount);
+            [self recreateEventTap];
+        });
+    }
+}
+
 +(BOOL)isEventTapEnabled {
-    return (eventTap != NULL && CGEventTapIsEnabled(eventTap));
+    return (eventTap != NULL && CFMachPortIsValid(eventTap) && CGEventTapIsEnabled(eventTap));
+}
+
++(NSString*)currentSecureInputAppName {
+    if (!IsSecureEventInputEnabled()) {
+        return nil;
+    }
+    CFDictionaryRef sess = CGSessionCopyCurrentDictionary();
+    int32_t secPid = -1;
+    BOOL screenLocked = NO;
+    if (sess != NULL) {
+        CFTypeRef lockedRef = CFDictionaryGetValue(sess, CFSTR("CGSSessionScreenIsLocked"));
+        if (lockedRef != NULL && CFGetTypeID(lockedRef) == CFBooleanGetTypeID()) {
+            screenLocked = CFBooleanGetValue((CFBooleanRef)lockedRef) ? YES : NO;
+        }
+        CFTypeRef pidRef = CFDictionaryGetValue(sess, CFSTR("kCGSSessionSecureInputPID"));
+        if (pidRef != NULL && CFGetTypeID(pidRef) == CFNumberGetTypeID()) {
+            CFNumberGetValue((CFNumberRef)pidRef, kCFNumberSInt32Type, &secPid);
+        }
+        CFRelease(sess);
+    }
+    if (screenLocked) {
+        return nil;
+    }
+    if (secPid > 0) {
+        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:secPid];
+        if (app.localizedName.length > 0) {
+            return app.localizedName;
+        }
+        return [NSString stringWithFormat:@"PID %d", secPid];
+    }
+    return @"Ứng dụng hệ thống";
 }
 
 +(void)startWatchdog {
@@ -461,9 +554,45 @@ static dispatch_source_t  watchdogTimer = NULL;
                                   1 * NSEC_PER_SEC,
                                   100 * NSEC_PER_MSEC);
         dispatch_source_set_event_handler(watchdogTimer, ^{
-            if (eventTap != NULL && !CGEventTapIsEnabled(eventTap)) {
-                NSLog(@"[MacVietKey Watchdog] Re-enabling keyboard event tap");
-                CGEventTapEnable(eventTap, true);
+            if (_isInited) {
+                if (eventTap == NULL || !CFMachPortIsValid(eventTap)) {
+                    NSLog(@"[MacVietKey Watchdog] EventTap MachPort invalidated, recreating...");
+                    [self recreateEventTap];
+                    return;
+                }
+                if (!CGEventTapIsEnabled(eventTap)) {
+                    NSLog(@"[MacVietKey Watchdog] Re-enabling keyboard event tap");
+                    CGEventTapEnable(eventTap, true);
+                    if (!CGEventTapIsEnabled(eventTap)) {
+                        NSLog(@"[MacVietKey Watchdog] Re-enable failed, recreating EventTap...");
+                        [self recreateEventTap];
+                        return;
+                    }
+                }
+            }
+
+            // Detect stuck Secure Event Input (e.g. Zalo, Chrome password field, password managers)
+            NSString *secApp = [self currentSecureInputAppName];
+            if (secApp != nil) {
+                _secureInputStuckSeconds++;
+                if (_secureInputStuckSeconds >= 3 &&
+                    (!_secureInputActiveNotified || ![_lastSecureInputAppName isEqualToString:secApp])) {
+                    _secureInputActiveNotified = YES;
+                    _lastSecureInputAppName = [secApp copy];
+                    NSLog(@"[MacVietKey Watchdog] Secure Input held by %@ (~%ds)", secApp, _secureInputStuckSeconds);
+                    [appDelegate updateSecureInputWarning:secApp];
+                }
+            } else if (_secureInputStuckSeconds > 0) {
+                _secureInputStuckSeconds = 0;
+                if (_secureInputActiveNotified) {
+                    _secureInputActiveNotified = NO;
+                    _lastSecureInputAppName = nil;
+                    [appDelegate updateSecureInputWarning:nil];
+                    ResetKeyEventState();
+                    if (_isInited && ![self isEventTapEnabled]) {
+                        [self recreateEventTap];
+                    }
+                }
             }
         });
         dispatch_resume(watchdogTimer);
@@ -482,15 +611,25 @@ static dispatch_source_t  watchdogTimer = NULL;
 }
 
 +(BOOL)initEventTap {
-    if (_isInited)
-        return true;
-    
+    if (_isInited) {
+        if (eventTap != NULL && CFMachPortIsValid(eventTap)) {
+            if (!CGEventTapIsEnabled(eventTap)) {
+                CGEventTapEnable(eventTap, true);
+            }
+            if (CGEventTapIsEnabled(eventTap)) {
+                return YES;
+            }
+        }
+        // Stale/dead tap detected while _isInited was YES — tear down and recreate
+        [self stopEventTap];
+    }
+
     static BOOL didInitEngine = NO;
     if (!didInitEngine) {
         MacVietKeyInit();
         didInitEngine = YES;
     }
-    
+
     // Create an event tap. We are interested in key presses.
     eventMask = ((1 << kCGEventKeyDown) |
                  (1 << kCGEventKeyUp) |
@@ -499,19 +638,19 @@ static dispatch_source_t  watchdogTimer = NULL;
                  (1 << kCGEventRightMouseDown) |
                  (1 << kCGEventLeftMouseDragged) |
                  (1 << kCGEventRightMouseDragged));
-    
+
     eventTap = CGEventTapCreate(kCGSessionEventTap,
                                 kCGHeadInsertEventTap,
                                 kCGEventTapOptionDefault,
                                 eventMask,
                                 MacVietKeyCallback,
                                 NULL);
-    
+
     if (!eventTap) {
         NSLog(@"[MacVietKey] CGEventTapCreate returned NULL. Accessibility permission is unavailable or stale.");
         return NO;
     }
-    
+
     // Create a run loop source. A NULL source must not be treated as a running input engine.
     runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0);
     if (!runLoopSource) {
@@ -521,7 +660,7 @@ static dispatch_source_t  watchdogTimer = NULL;
         NSLog(@"[MacVietKey] CFMachPortCreateRunLoopSource failed.");
         return NO;
     }
-    
+
     CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
     CGEventTapEnable(eventTap, true);
     if (!CGEventTapIsEnabled(eventTap)) {
@@ -536,24 +675,55 @@ static dispatch_source_t  watchdogTimer = NULL;
     }
 
     _isInited = YES;
+    _recentTimeoutCount = 0;
+    _recreateScheduled = NO;
+    [self beginAppNapPrevention];
     [self startWatchdog];
     NSLog(@"[MacVietKey] Keyboard EventTap enabled successfully.");
     return YES;
 }
 
++(BOOL)recreateEventTap {
+    _recreateScheduled = NO;
+    _recentTimeoutCount = 0;
+    if (_isInited || eventTap != NULL || runLoopSource != NULL) {
+        if (runLoopSource != NULL) {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
+            CFRelease(runLoopSource);
+            runLoopSource = NULL;
+        }
+        if (eventTap != NULL) {
+            CGEventTapEnable(eventTap, false);
+            CFMachPortInvalidate(eventTap);
+            CFRelease(eventTap);
+            eventTap = NULL;
+        }
+        _isInited = NO;
+    }
+    BOOL ok = [self initEventTap];
+    if (ok) {
+        ResetKeyEventState();
+        RefreshCurrentInputSourceLanguage();
+        NSLog(@"[MacVietKey] Keyboard EventTap recreated cleanly.");
+    }
+    return ok;
+}
+
 +(BOOL)stopEventTap {
     [self stopWatchdog];
-    if (_isInited) { //release all object
+    [self endAppNapPrevention];
+    if (runLoopSource != NULL) {
         CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
         CFRelease(runLoopSource);
-        runLoopSource = nil;
-        
+        runLoopSource = NULL;
+    }
+    if (eventTap != NULL) {
+        CGEventTapEnable(eventTap, false);
         CFMachPortInvalidate(eventTap);
         CFRelease(eventTap);
-        eventTap = nil;
-        
-        _isInited = false;
+        eventTap = NULL;
     }
+    _isInited = NO;
     return YES;
 }
 

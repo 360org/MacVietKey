@@ -30,6 +30,8 @@
 	<false/>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppSleepDisabled</key>
+	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>VuaOffice MacVietKey sử dụng quyền này để xử lý gõ tiếng Việt trên bàn phím hệ thống.</string>
 	<key>NSHumanReadableCopyright</key>

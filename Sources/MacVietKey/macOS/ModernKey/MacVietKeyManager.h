@@ -17,8 +17,11 @@ typedef void (^CheckNewVersionCallback)(void);
 +(BOOL)isInited;
 +(BOOL)initEventTap;
 +(BOOL)stopEventTap;
++(BOOL)recreateEventTap;
 +(void)reenableEventTap;
++(void)handleEventTapDisabled:(CGEventType)type;
 +(BOOL)isEventTapEnabled;
++(NSString*)currentSecureInputAppName;
 +(void)startWatchdog;
 +(void)stopWatchdog;
 

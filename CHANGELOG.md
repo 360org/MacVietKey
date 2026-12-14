@@ -1,5 +1,11 @@
 # MacVietKey Change Log
 
+##### Version 2.2.6: (14/12/2026) — Sửa dứt điểm lỗi mất gõ tiếng Việt sau ~1 giờ hoạt động
+- **Triệt tiêu nghẽn Main Thread trong EventTap callback:** Loại bỏ lệnh ghi LaunchAgent & XPC `SMAppService` khỏi `fillData` (chỉ chạy lúc khởi động/đổi tuỳ chọn ở luồng nền), và cache nguồn nhập ngôn ngữ qua `kTISNotifySelectedKeyboardInputSourceChanged` thay vì gọi IPC `TISCopyCurrentKeyboardInputSource()` 2 lần cho mỗi phím bấm.
+- **Self-Healing EventTap & chống App Nap:** Nâng cấp Watchdog tự động kiểm tra `CFMachPortIsValid`, tự tái tạo hoàn toàn `CGEventTap` (`recreateEventTap`) khi Mach port chết hoặc timeout lặp lại; giữ hoạt động `NSActivityLatencyCritical` + `NSAppSleepDisabled` chống App Nap.
+- **Tự động Rehook sau khoá/tắt màn hình:** Bổ sung lắng nghe `com.apple.screenIsLocked`, `com.apple.screenIsUnlocked`, `NSWorkspaceScreensDidSleepNotification`, `NSWorkspaceScreensDidWakeNotification`, `NSWorkspaceSessionDidBecomeActiveNotification` và thêm nút **"Khởi động lại bộ gõ (Rehook)"** ngay trên menu bar.
+- **Phát hiện & cảnh báo Secure Input bị kẹt:** Watchdog phát hiện khi ứng dụng khác (như Zalo, Chrome, trình quản lý mật khẩu) giữ Secure Input quá 3 giây và hiển thị đích danh tên ứng dụng ngay trên menu bar.
+
 ##### Version 2.2.5: (12/12/2026) — Sửa lỗi mở app nhưng không gõ được tiếng Việt
 - Kiểm tra và xử lý đầy đủ chuỗi tạo, gắn RunLoop và kích hoạt `CGEventTap`.
 - Không còn trạng thái menu bar hiển thị V nhưng EventTap không hoạt động.

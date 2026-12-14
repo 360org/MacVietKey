@@ -87,7 +87,34 @@ extern "C" {
     vector<Byte> savedSmartSwitchKeyData; ////use for smart switch key
     
     NSString* _frontMostApp = @"UnknownApp";
-    
+    static BOOL _isEnglishInputSource = YES;
+    void queryFrontMostApp();
+
+    void RefreshCurrentInputSourceLanguage() {
+        TISInputSourceRef isource = TISCopyCurrentKeyboardInputSource();
+        if (isource == NULL) {
+            _isEnglishInputSource = YES;
+            return;
+        }
+        BOOL isEnglish = YES;
+        CFArrayRef languages = (CFArrayRef)TISGetInputSourceProperty(isource, kTISPropertyInputSourceLanguages);
+        if (languages != NULL && CFArrayGetCount(languages) > 0) {
+            CFStringRef langRef = (CFStringRef)CFArrayGetValueAtIndex(languages, 0);
+            if (langRef != NULL) {
+                isEnglish = CFStringHasPrefix(langRef, CFSTR("en")) ? YES : NO;
+            }
+        }
+        CFRelease(isource);
+        _isEnglishInputSource = isEnglish;
+    }
+
+    void ResetKeyEventState() {
+        _lastFlag = 0;
+        _hasJustUsedHotKey = false;
+        _syncKey.clear();
+        startNewSession();
+    }
+
     void MacVietKeyInit() {
         //load saved data
         vFreeMark = 0;//(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"FreeMark"];
@@ -144,6 +171,10 @@ extern "C" {
         if (convertToolHotKey == 0) {
             convertToolHotKey = EMPTY_HOTKEY;
         }
+
+        // Cache initial frontmost app and keyboard input source off the keystroke hot path
+        queryFrontMostApp();
+        RefreshCurrentInputSourceLanguage();
     }
     
     void RequestNewSession() {
@@ -205,7 +236,7 @@ extern "C" {
         _languageTemp = getAppInputMethodStatus(string(_frontMostApp.UTF8String), vLanguage | (vCodeTable << 1));
         if ((_languageTemp & 0x01) != vLanguage) { //for input method
             if (_languageTemp != -1) {
-                vLanguage = _languageTemp;
+                vLanguage = (_languageTemp & 0x01);
                 [appDelegate onImputMethodChanged:NO];
                 startNewSession();
             } else {
@@ -596,10 +627,9 @@ extern "C" {
      * MAIN Callback.
      */
     CGEventRef MacVietKeyCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
-        // Handle EventTap disabled by OS (timeout or user input) - Watchdog / auto re-enable
+        // Handle EventTap disabled by OS (timeout or user input) - Watchdog / auto re-enable & self-heal
         if (type == kCGEventTapDisabledByTimeout || type == (CGEventType)kCGEventTapDisabledByUserInput) {
-            NSLog(@"[MacVietKey] Event tap disabled (type %u), re-enabling immediately...", (unsigned int)type);
-            [MacVietKeyManager reenableEventTap];
+            [MacVietKeyManager handleEventTapDisabled:type];
             return event;
         }
 
@@ -694,23 +724,9 @@ extern "C" {
             return event;
         }
 
-        //if "turn off Vietnamese when in other language" mode on
-        if(vOtherLanguage){
-            TISInputSourceRef isource = TISCopyCurrentKeyboardInputSource();
-            if ( isource != NULL )
-            {
-                CFArrayRef languages = (CFArrayRef) TISGetInputSourceProperty(isource, kTISPropertyInputSourceLanguages);
-                
-                if (CFArrayGetCount(languages) > 0) {
-                    CFStringRef langRef = (CFStringRef)CFArrayGetValueAtIndex(languages, 0);
-                    NSString *currentLanguage = (__bridge NSString *)langRef;
-                    if(![currentLanguage isLike:@"en"]){
-                        CFRelease(isource);
-                        return event;
-                    }
-                    CFRelease(isource);
-                }
-            }
+        // If "turn off Vietnamese when in other language" mode is on, check cached input source (zero IPC on keystroke path)
+        if (type == kCGEventKeyDown && vOtherLanguage && !_isEnglishInputSource) {
+            return event;
         }
         
         //handle keyboard

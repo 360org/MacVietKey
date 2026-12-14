@@ -36,7 +36,7 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
           else
-            echo "VERSION=v2.2.5" >> $GITHUB_ENV
+            echo "VERSION=v2.2.6" >> $GITHUB_ENV
           fi
 
       - name: Package Linux Release Tarball

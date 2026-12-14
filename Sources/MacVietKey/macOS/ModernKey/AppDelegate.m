@@ -23,6 +23,8 @@ extern void OnTableCodeChange(void);
 extern void OnInputMethodChanged(void);
 extern void RequestNewSession(void);
 extern void OnActiveAppChanged(void);
+extern void ResetKeyEventState(void);
+extern void RefreshCurrentInputSourceLanguage(void);
 
 //see document in Engine.h
 int vLanguage = 1;
@@ -75,8 +77,10 @@ extern bool convertToolDontAlertWhenCompleted;
     BOOL startupCompleted;
     BOOL permissionPromptActive;
     BOOL stalePermissionNoticeShown;
+    NSUInteger rehookGeneration;
     NSMenu *theMenu;
-    
+
+    NSMenuItem* mnuSecureInputWarning;
     NSMenuItem* menuInputMethod;
     
     NSMenuItem* mnuTelex;
@@ -284,9 +288,11 @@ extern bool convertToolDontAlertWhenCompleted;
     if (!dontCheckUpdate)
         [MacVietKeyManager checkNewVersion:nil callbackFunc:nil];
     
-    //correct run on startup
-    NSInteger val = [[NSUserDefaults standardUserDefaults] integerForKey:@"RunOnStartup"];
-    [appDelegate setRunOnStartup:val];
+    // Sync run-on-startup off the main thread so disk/XPC never blocks EventTap startup
+    BOOL runOnStartupVal = [[NSUserDefaults standardUserDefaults] integerForKey:@"RunOnStartup"] ? YES : NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        [appDelegate setRunOnStartup:runOnStartupVal];
+    });
 
     // Show post-update confirmation if just auto-updated
     NSString *justUpdatedVer = [[NSUserDefaults standardUserDefaults] stringForKey:@"JustUpdatedToVersion"];
@@ -312,7 +318,9 @@ extern bool convertToolDontAlertWhenCompleted;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
-    // Insert code here to tear down your application
+    [MacVietKeyManager stopEventTap];
+    [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
+    [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
 }
 
 -(void) createStatusBarMenu {
@@ -323,10 +331,14 @@ extern bool convertToolDontAlertWhenCompleted;
     statusItem = [statusBar statusItemWithLength:NSVariableStatusItemLength];
     statusItem.button.image = [NSImage imageNamed:@"Status"];
     statusItem.button.alternateImage = [NSImage imageNamed:@"StatusHighlighted"];
-    
+
     theMenu = [[NSMenu alloc] initWithTitle:@""];
     [theMenu setAutoenablesItems:NO];
-    
+
+    mnuSecureInputWarning = [theMenu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+    [mnuSecureInputWarning setEnabled:NO];
+    [mnuSecureInputWarning setHidden:YES];
+
     menuInputMethod = [theMenu addItemWithTitle:@"Bật Tiếng Việt"
                                                      action:@selector(onInputMethodSelected)
                                               keyEquivalent:@""];
@@ -355,6 +367,7 @@ extern bool convertToolDontAlertWhenCompleted;
     [theMenu addItemWithTitle:@"Giới thiệu" action:@selector(onAboutSelected) keyEquivalent:@""];
     [theMenu addItem:[NSMenuItem separatorItem]];
     
+    [theMenu addItemWithTitle:@"Khởi động lại bộ gõ (Rehook)" action:@selector(onRehookEventTap) keyEquivalent:@""];
     [theMenu addItemWithTitle:@"Thoát" action:@selector(terminate:) keyEquivalent:@"q"];
     
     
@@ -437,6 +450,9 @@ extern bool convertToolDontAlertWhenCompleted;
 
     [self fillData];
     [viewController fillData];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        [self setRunOnStartup:YES];
+    });
 }
 
 -(NSString *)launchAgentPlistPath {
@@ -603,11 +619,8 @@ extern bool convertToolDontAlertWhenCompleted;
         [mnuVietnameseLocaleCP1258 setState:NSControlStateValueOn];
     }
     vCodeTable = (int)intCode;
-    
-    //
-    NSInteger intRunOnStartup = [[NSUserDefaults standardUserDefaults] integerForKey:@"RunOnStartup"];
-    [self setRunOnStartup:intRunOnStartup ? YES : NO];
-
+    // Note: Do NOT call setRunOnStartup here — fillData runs inside hotkey/app-switch callbacks
+    // and disk/SMAppService XPC would block the Main Thread / CGEventTap callback.
 }
 
 -(void)onImputMethodChanged:(BOOL)willNotify {
@@ -730,14 +743,71 @@ extern bool convertToolDontAlertWhenCompleted;
     [viewController fillData];
 }
 
-#pragma mark Reset MacVietKey after mac computer awake
--(void)receiveWakeNote: (NSNotification*)note {
+#pragma mark -Self-healing EventTap & System lifecycle
+-(void)updateSecureInputWarning:(NSString *)appName {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (mnuSecureInputWarning == nil) return;
+        if (appName.length > 0) {
+            [mnuSecureInputWarning setTitle:[NSString stringWithFormat:@"⚠ Secure Input đang khoá bởi: %@", appName]];
+            [mnuSecureInputWarning setHidden:NO];
+        } else {
+            [mnuSecureInputWarning setHidden:YES];
+        }
+    });
+}
+
+-(void)onRehookEventTap {
     if (!startupCompleted) return;
-    [self startEventTapQuietly:5];
+    if (![MacVietKeyManager recreateEventTap]) {
+        [self startEventTapQuietly:5];
+    }
+}
+
+-(void)scheduleRehookAfterDelay:(NSTimeInterval)delay reason:(NSString *)reason {
+    if (!startupCompleted) return;
+    NSUInteger gen = ++rehookGeneration;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (gen != rehookGeneration) return;
+        NSLog(@"[MacVietKey] Re-hooking EventTap after %@", reason);
+        if (![MacVietKeyManager recreateEventTap]) {
+            [self startEventTapQuietly:5];
+        }
+    });
+}
+
+-(void)receiveWakeNote: (NSNotification*)note {
+    [self scheduleRehookAfterDelay:0.5 reason:@"system wake"];
 }
 
 -(void)receiveSleepNote: (NSNotification*)note {
     [MacVietKeyManager stopEventTap];
+}
+
+-(void)receiveScreenSleepNote: (NSNotification*)note {
+    ResetKeyEventState();
+}
+
+-(void)receiveScreenWakeNote: (NSNotification*)note {
+    [self scheduleRehookAfterDelay:0.5 reason:@"display wake"];
+}
+
+-(void)receiveSessionActiveNote: (NSNotification*)note {
+    [self scheduleRehookAfterDelay:0.5 reason:@"session active"];
+}
+
+-(void)receiveScreenLockedNote: (NSNotification*)note {
+    ResetKeyEventState();
+}
+
+-(void)receiveScreenUnlockedNote: (NSNotification*)note {
+    ResetKeyEventState();
+    [self scheduleRehookAfterDelay:0.5 reason:@"screen unlock"];
+}
+
+-(void)receiveInputSourceChangedNote: (NSNotification*)note {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        RefreshCurrentInputSourceLanguage();
+    });
 }
 
 -(void)receiveActiveSpaceChanged: (NSNotification*)note {
@@ -753,20 +823,18 @@ extern bool convertToolDontAlertWhenCompleted;
 }
 
 -(void)registerSupportedNotification {
-    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver: self
-                                                           selector: @selector(receiveWakeNote:)
-                                                               name: NSWorkspaceDidWakeNotification object: NULL];
-    
-    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver: self
-                                                           selector: @selector(receiveSleepNote:)
-                                                               name: NSWorkspaceWillSleepNotification object: NULL];
-    
-    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver: self
-                                                           selector: @selector(receiveActiveSpaceChanged:)
-                                                               name: NSWorkspaceActiveSpaceDidChangeNotification object: NULL];
-    
-    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver: self
-                                                           selector: @selector(activeAppChanged:)
-                                                               name: NSWorkspaceDidActivateApplicationNotification object: NULL];
+    NSNotificationCenter *wsCenter = [[NSWorkspace sharedWorkspace] notificationCenter];
+    [wsCenter addObserver:self selector:@selector(receiveWakeNote:) name:NSWorkspaceDidWakeNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(receiveSleepNote:) name:NSWorkspaceWillSleepNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(receiveScreenSleepNote:) name:NSWorkspaceScreensDidSleepNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(receiveScreenWakeNote:) name:NSWorkspaceScreensDidWakeNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(receiveSessionActiveNote:) name:NSWorkspaceSessionDidBecomeActiveNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(receiveActiveSpaceChanged:) name:NSWorkspaceActiveSpaceDidChangeNotification object:nil];
+    [wsCenter addObserver:self selector:@selector(activeAppChanged:) name:NSWorkspaceDidActivateApplicationNotification object:nil];
+
+    NSDistributedNotificationCenter *distCenter = [NSDistributedNotificationCenter defaultCenter];
+    [distCenter addObserver:self selector:@selector(receiveScreenLockedNote:) name:@"com.apple.screenIsLocked" object:nil];
+    [distCenter addObserver:self selector:@selector(receiveScreenUnlockedNote:) name:@"com.apple.screenIsUnlocked" object:nil];
+    [distCenter addObserver:self selector:@selector(receiveInputSourceChangedNote:) name:(NSString *)kTISNotifySelectedKeyboardInputSourceChanged object:nil];
 }
 @end

@@ -1,15 +1,15 @@
 {
 	"latestVersion": {
-		"versionName": "2.2.5",
-		"versionCode": 55,
-		"downloadZipUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.5/MacVietKey-v2.2.5-macOS.zip",
-		"downloadUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.5/MacVietKey-v2.2.5-macOS.dmg",
-		"downloadUrlArm64": "https://github.com/360org/MacVietKey/releases/download/v2.2.5/MacVietKey-v2.2.5-macOS-arm64.dmg",
+		"versionName": "2.2.6",
+		"versionCode": 56,
+		"downloadZipUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.6/MacVietKey-v2.2.6-macOS.zip",
+		"downloadUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.6/MacVietKey-v2.2.6-macOS.dmg",
+		"downloadUrlArm64": "https://github.com/360org/MacVietKey/releases/download/v2.2.6/MacVietKey-v2.2.6-macOS-arm64.dmg",
 		"releaseUrl": "https://github.com/360org/MacVietKey/releases/latest"
 	},
 	"latestWinVersion": {
-		"versionName": "2.2.5",
-		"versionCode": 55,
-		"downloadUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.5/MacVietKey-v2.2.5-windows-x64.zip"
+		"versionName": "2.2.6",
+		"versionCode": 56,
+		"downloadUrl": "https://github.com/360org/MacVietKey/releases/download/v2.2.6/MacVietKey-v2.2.6-windows-x64.zip"
 	}
 }

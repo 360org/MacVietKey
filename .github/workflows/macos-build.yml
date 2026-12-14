@@ -29,7 +29,7 @@ jobs:
         if [[ "${{ github.ref }}" == refs/tags/* ]]; then
           echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
         else
-          echo "VERSION=v2.2.5" >> $GITHUB_ENV
+          echo "VERSION=v2.2.6" >> $GITHUB_ENV
         fi
 
     - name: Build & Run Vietnamese Engine Test Suite
@@ -94,7 +94,7 @@ jobs:
               -e 's/\$(PRODUCT_NAME)/MacVietKey/g' \
               -e 's/\$(PRODUCT_BUNDLE_IDENTIFIER)/com.vuahethong.vuaoffice.macvietkey/g' \
               -e "s/\$(MARKETING_VERSION)/${VER_NUM}/g" \
-              -e 's/\$(CURRENT_PROJECT_VERSION)/54/g' \
+              -e 's/\$(CURRENT_PROJECT_VERSION)/56/g' \
               -e 's/\$(MACOSX_DEPLOYMENT_TARGET)/11.0/g' \
               -e 's/\$(DEVELOPMENT_LANGUAGE)/vi/g' \
               Sources/MacVietKey/macOS/ModernKey/Info.plist > "$APP_BUNDLE/Contents/Info.plist"
@@ -122,8 +122,9 @@ jobs:
         file "${BINARY_PATH}"
         lipo -info "${BINARY_PATH}"
 
-        echo "=== Ad-hoc Codesigning ==="
-        codesign --force --deep --sign - -i com.vuahethong.vuaoffice.macvietkey -r='designated => identifier "com.vuahethong.vuaoffice.macvietkey"' "${APP_PATH}"
+        echo "=== Ad-hoc Codesigning (inside-out to preserve Helper bundle ID) ==="
+        codesign --force --sign - -i com.vuahethong.vuaoffice.macvietkey -r='designated => identifier "com.vuahethong.vuaoffice.macvietkey"' "${APP_PATH}"
+        codesign --verify --deep --strict "${APP_PATH}"
         codesign -dvvv "${APP_PATH}"
 
     - name: Package DMG and ZIP Release Artifacts
@@ -152,7 +153,7 @@ jobs:
         if lipo -info "${BINARY_FILE}" | grep -q "arm64"; then
           lipo -extract arm64 "${BINARY_FILE}" -output "${BINARY_FILE}.arm64" && mv "${BINARY_FILE}.arm64" "${BINARY_FILE}"
         fi
-        codesign --force --deep --sign - -i com.vuahethong.vuaoffice.macvietkey -r='designated => identifier "com.vuahethong.vuaoffice.macvietkey"' "dmg_arm64/MacVietKey.app"
+        codesign --force --sign - -i com.vuahethong.vuaoffice.macvietkey -r='designated => identifier "com.vuahethong.vuaoffice.macvietkey"' "dmg_arm64/MacVietKey.app"
         ln -s /Applications dmg_arm64/Applications
         touch dmg_arm64/.metadata_never_index
         for attempt in 1 2 3 4 5; do
