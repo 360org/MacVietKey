@@ -1,5 +1,9 @@
 # MacVietKey — Changelog
 
+## v2.3.3 (2026-12-20) — Phát Hành Lại
+----------------------------------------
+- [VERSION] Phát hành lại nội dung v2.3.2 với số phiên bản v2.3.3 (build 60) theo yêu cầu; không thay đổi chức năng hay mã nguồn ứng dụng.
+
 ## v2.3.2 (2026-12-20) — Hướng Dẫn Gỡ Khoá Bàn Phím & Thoát/Mở Lại Ứng Dụng Gây Kẹt
 -------------------------------------------------------------------------------
 - [NEW] Dòng cảnh báo ⚠ trên menu bấm được: hiện cách gỡ Secure Input (Cmd + Q ứng dụng vừa nhập mật khẩu, khoá/mở màn hình bằng mật khẩu, khởi động lại) kèm 8 ứng dụng vừa dùng.
