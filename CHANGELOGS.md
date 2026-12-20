@@ -1,5 +1,13 @@
 # MacVietKey — Changelog
 
+## v2.3.2 (2026-12-20) — Hướng Dẫn Gỡ Khoá Bàn Phím & Thoát/Mở Lại Ứng Dụng Gây Kẹt
+-------------------------------------------------------------------------------
+- [NEW] Dòng cảnh báo ⚠ trên menu bấm được: hiện cách gỡ Secure Input (Cmd + Q ứng dụng vừa nhập mật khẩu, khoá/mở màn hình bằng mật khẩu, khởi động lại) kèm 8 ứng dụng vừa dùng.
+- [NEW] Nút "thoát & mở lại" ứng dụng gây kẹt: chỉ hiện khi cùng một PID giữ Secure Input ≥30 giây trong lúc ứng dụng khác đang đứng trước (`SecureInputFix.h`), có hộp thoại xác nhận, dùng `terminate` (như Cmd + Q), chờ tối đa 10 giây rồi mở lại; ghi `STUCK`/`FIX` vào `~/Library/Logs/MacVietKey/SecureInput.log`.
+- [FIX] Kiểm chứng thực tế: khi một ứng dụng nền giữ Secure Input, `kCGSSessionSecureInputPID` báo ứng dụng đang đứng trước; dòng ⚠ đổi thành "macOS báo: …" để không quy sai thủ phạm.
+- [TEST] `tests/test_secure_input_fix.c` (11 case) chạy trong `macos-build.yml`.
+- [VERSION] Phát hành v2.3.2 (build 59).
+
 ## v2.3.1 (2026-12-14) — Nhật Ký Secure Input & Đính Chính Chế Độ IMK
 ----------------------------------------------------------------------
 - [NEW] Nhật ký Secure Input: Watchdog ghi mỗi lần Secure Input chuyển bật/tắt (`ON`/`OFF`), ứng dụng macOS báo đang giữ khoá, ứng dụng đang đứng trước và 8 lần chuyển ứng dụng gần nhất vào `~/Library/Logs/MacVietKey/SecureInput.log` (còn lại sau khi khởi động lại máy).
