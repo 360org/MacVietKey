@@ -1,5 +1,8 @@
 # MacVietKey Change Log
 
+##### Version 2.3.3: (20/12/2026) — Phát hành lại
+- Phát hành lại nội dung của v2.3.2 với số phiên bản mới (build 60); không thay đổi chức năng.
+
 ##### Version 2.3.2: (20/12/2026) — Hướng dẫn gỡ khoá bàn phím ngay trên menu
 - **Dòng ⚠ bấm được:** Khi bàn phím bị khoá (Secure Input), bấm dòng ⚠ trên menu MacVietKey để xem cách gỡ và danh sách ứng dụng vừa dùng.
 - **Thoát & mở lại ứng dụng gây kẹt:** Nếu một ứng dụng giữ khoá liên tục ≥30 giây trong khi Sếp đang ở ứng dụng khác, dòng ⚠ đổi thành nút "thoát & mở lại" ứng dụng đó (hỏi xác nhận trước, thoát nhẹ như Cmd + Q, không ép tắt).
