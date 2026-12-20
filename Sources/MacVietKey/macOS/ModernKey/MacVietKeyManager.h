@@ -24,6 +24,8 @@ typedef void (^CheckNewVersionCallback)(void);
 +(NSString*)currentSecureInputAppName;
 +(void)startWatchdog;
 +(void)recordAppActivation:(NSString*)name;
++(NSArray<NSString*>*)recentAppActivations;
++(void)logSecureInputTransition:(NSString*)message;
 +(void)stopWatchdog;
 
 // IMK mode (MacVietKeyIM input source, unaffected by Secure Event Input)

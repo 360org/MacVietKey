@@ -1,5 +1,10 @@
 # MacVietKey Change Log
 
+##### Version 2.3.2: (20/12/2026) — Hướng dẫn gỡ khoá bàn phím ngay trên menu
+- **Dòng ⚠ bấm được:** Khi bàn phím bị khoá (Secure Input), bấm dòng ⚠ trên menu MacVietKey để xem cách gỡ và danh sách ứng dụng vừa dùng.
+- **Thoát & mở lại ứng dụng gây kẹt:** Nếu một ứng dụng giữ khoá liên tục ≥30 giây trong khi Sếp đang ở ứng dụng khác, dòng ⚠ đổi thành nút "thoát & mở lại" ứng dụng đó (hỏi xác nhận trước, thoát nhẹ như Cmd + Q, không ép tắt).
+- **Ghi chú đúng sự thật:** macOS thường báo tên ứng dụng đang đứng trước thay vì ứng dụng thật sự giữ khoá; dòng ⚠ giờ ghi "macOS báo: …" thay vì khẳng định thủ phạm.
+
 ##### Version 2.3.1: (14/12/2026) — Nhật ký Secure Input & đính chính chế độ IMK
 - **Nhật ký Secure Input:** Ghi chính xác thời điểm Secure Input bật/tắt, ứng dụng đang đứng trước và 8 lần chuyển ứng dụng gần nhất vào `~/Library/Logs/MacVietKey/SecureInput.log` (giữ lại sau khi khởi động lại máy) để truy ra ứng dụng làm kẹt bàn phím.
 - **Đính chính chế độ IMK:** Kiểm chứng trên máy thật cho thấy khi Secure Input bật, macOS vô hiệu hoá mọi bộ gõ bên thứ ba (kể cả IMK) và ép về bàn phím ABC, nên IMK **không** vượt được Secure Input. Đổi tên mục menu thành **"Chế độ IMK (bộ gõ hệ thống)"**; cách khắc phục khi bị kẹt vẫn là khoá rồi mở màn hình bằng mật khẩu hoặc khởi động lại máy.

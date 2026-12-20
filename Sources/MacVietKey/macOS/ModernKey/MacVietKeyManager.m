@@ -8,6 +8,7 @@
 
 #import "MacVietKeyManager.h"
 #import "AppDelegate.h"
+#import "SecureInputFix.h"
 #import <Carbon/Carbon.h>
 
 extern AppDelegate* appDelegate;
@@ -456,6 +457,10 @@ static int                _secureInputStuckSeconds = 0;
 static NSMutableArray<NSString*> *_recentAppActivations = nil;
 static BOOL               _secureInputActiveNotified = NO;
 static NSString*          _lastSecureInputAppName = nil;
+static pid_t              _holderPid = 0;          // PID macOS reports as Secure Input holder
+static int                _holderSeconds = 0;      // how long that same PID has held it
+static BOOL               _holderSeenInBackground = NO; // held it while another app was frontmost
+static BOOL               _fixOffered = NO;
 
 +(void)beginAppNapPrevention {
     if (_appNapActivity == nil) {
@@ -515,6 +520,49 @@ static NSString*          _lastSecureInputAppName = nil;
     return (eventTap != NULL && CFMachPortIsValid(eventTap) && CGEventTapIsEnabled(eventTap));
 }
 
++(pid_t)currentSecureInputPID {
+    if (!IsSecureEventInputEnabled()) return 0;
+    int32_t secPid = 0;
+    CFDictionaryRef sess = CGSessionCopyCurrentDictionary();
+    if (sess != NULL) {
+        CFTypeRef pidRef = CFDictionaryGetValue(sess, CFSTR("kCGSSessionSecureInputPID"));
+        if (pidRef != NULL && CFGetTypeID(pidRef) == CFNumberGetTypeID()) {
+            CFNumberGetValue((CFNumberRef)pidRef, kCFNumberSInt32Type, &secPid);
+        }
+        CFRelease(sess);
+    }
+    return secPid;
+}
+
+// Track whether one specific app keeps holding Secure Input; offer "quit & reopen" only then.
++(void)updateSecureInputHolderTracking {
+    pid_t pid = [self currentSecureInputPID];
+    if (pid <= 0) {
+        if (_fixOffered) [appDelegate setSecureInputFixTarget:nil];
+        _holderPid = 0; _holderSeconds = 0; _holderSeenInBackground = NO; _fixOffered = NO;
+        return;
+    }
+    if (pid != _holderPid) {
+        if (_fixOffered) [appDelegate setSecureInputFixTarget:nil];
+        _holderPid = pid; _holderSeconds = 0; _holderSeenInBackground = NO; _fixOffered = NO;
+    } else {
+        _holderSeconds++;
+    }
+    if ([NSWorkspace sharedWorkspace].frontmostApplication.processIdentifier != pid) {
+        _holderSeenInBackground = YES;
+    }
+    if (_fixOffered) return;
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    BOOL isRegular = app != nil && app.activationPolicy == NSApplicationActivationPolicyRegular && app.bundleURL != nil;
+    BOOL isSelf = pid == [[NSProcessInfo processInfo] processIdentifier];
+    if (MVKShouldOfferSecureInputFix(_holderSeconds, _holderSeenInBackground, isRegular, isSelf)) {
+        _fixOffered = YES;
+        [self logSecureInputTransition:[NSString stringWithFormat:@"STUCK %@ (pid %d) held Secure Input ~%ds while another app was in front — offering quit & reopen",
+                                        app.localizedName, pid, _holderSeconds]];
+        [appDelegate setSecureInputFixTarget:app];
+    }
+}
+
 +(NSString*)currentSecureInputAppName {
     if (!IsSecureEventInputEnabled()) {
         return nil;
@@ -559,6 +607,10 @@ static NSString*          _lastSecureInputAppName = nil;
     if (_recentAppActivations.count > 8) [_recentAppActivations removeObjectAtIndex:0];
 }
 
++(NSArray<NSString*>*)recentAppActivations {
+    return [_recentAppActivations copy] ?: @[];
+}
+
 // Secure Input transitions go to the system log and to ~/Library/Logs/MacVietKey/SecureInput.log (survives restarts).
 +(void)logSecureInputTransition:(NSString*)message {
     NSString *line = [NSString stringWithFormat:@"%@ %@\n", [self nowString], message];
@@ -601,6 +653,7 @@ static NSString*          _lastSecureInputAppName = nil;
             }
 
             // Detect stuck Secure Event Input (e.g. Zalo, Chrome password field, password managers)
+            [self updateSecureInputHolderTracking];
             NSString *secApp = [self currentSecureInputAppName];
             if (secApp != nil) {
                 if (_secureInputStuckSeconds == 0) {

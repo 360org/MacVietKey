@@ -81,6 +81,8 @@ extern bool convertToolDontAlertWhenCompleted;
     NSMenu *theMenu;
 
     NSMenuItem* mnuSecureInputWarning;
+    NSRunningApplication* secureInputFixTarget;
+    NSString* secureInputHolderName;
     NSMenuItem* mnuIMKMode;
     BOOL imkAutoSwitched;
     NSMenuItem* menuInputMethod;
@@ -755,15 +757,14 @@ extern bool convertToolDontAlertWhenCompleted;
         // Auto IMK: when Secure Input blocks the EventTap, hand typing over to the MacVietKeyIM input source.
         // ponytail: opt-in until IMK is confirmed on real machines; an IMK source that fails to start blocks all typing.
         BOOL autoIMK = [[NSUserDefaults standardUserDefaults] boolForKey:@"AutoIMKOnSecureInput"];
+        secureInputHolderName = [appName copy];
+        [self renderSecureInputWarning];
         if (appName.length > 0) {
-            [mnuSecureInputWarning setTitle:[NSString stringWithFormat:@"⚠ Secure Input đang khoá bởi: %@", appName]];
-            [mnuSecureInputWarning setHidden:NO];
             if (autoIMK && vLanguage == 1 && ![MacVietKeyManager isIMKModeActive] && [MacVietKeyManager setIMKModeEnabled:YES]) {
                 imkAutoSwitched = YES;
                 NSLog(@"[MacVietKey] Secure Input held by %@ — switched to IMK mode", appName);
             }
         } else {
-            [mnuSecureInputWarning setHidden:YES];
             if (imkAutoSwitched && [MacVietKeyManager isIMKModeActive]) {
                 [MacVietKeyManager setIMKModeEnabled:NO];
                 NSLog(@"[MacVietKey] Secure Input released — back to EventTap mode");
@@ -771,6 +772,89 @@ extern bool convertToolDontAlertWhenCompleted;
             imkAutoSwitched = NO;
         }
         [self refreshIMKMenuState];
+    });
+}
+
+-(void)renderSecureInputWarning {
+    if (mnuSecureInputWarning == nil) return;
+    if (secureInputHolderName.length == 0) {
+        [mnuSecureInputWarning setHidden:YES];
+        return;
+    }
+    if (secureInputFixTarget != nil) {
+        [mnuSecureInputWarning setTitle:[NSString stringWithFormat:@"⚠ %@ đang khoá bàn phím — bấm để thoát & mở lại", secureInputFixTarget.localizedName]];
+        [mnuSecureInputWarning setAction:@selector(onSecureInputFix)];
+        [mnuSecureInputWarning setTarget:self];
+        [mnuSecureInputWarning setEnabled:YES];
+    } else {
+        // macOS often reports the *frontmost* app here even when a background app holds the lock,
+        // so present it as "macOS reports", not as the confirmed culprit.
+        [mnuSecureInputWarning setTitle:[NSString stringWithFormat:@"⚠ Bàn phím đang bị khoá (macOS báo: %@) — xem cách gỡ", secureInputHolderName]];
+        [mnuSecureInputWarning setAction:@selector(onSecureInputGuide)];
+        [mnuSecureInputWarning setTarget:self];
+        [mnuSecureInputWarning setEnabled:YES];
+    }
+    [mnuSecureInputWarning setHidden:NO];
+}
+
+-(void)onSecureInputGuide {
+    NSArray<NSString *> *recent = [MacVietKeyManager recentAppActivations];
+    NSString *recentText = recent.count ? [recent componentsJoinedByString:@"\n"] : @"(chưa ghi nhận)";
+    [MacVietKeyManager showMessage:nil
+                           message:@"Bàn phím đang bị khoá (Secure Input)"
+                            subMsg:[NSString stringWithFormat:
+        @"Một ứng dụng (thường là ô mật khẩu trong trình duyệt, Zalo, trình quản lý mật khẩu) đang giữ khoá bàn phím nên macOS chặn mọi bộ gõ. Tên macOS báo chưa chắc là thủ phạm.\n\n"
+        @"Cách gỡ:\n1. Thoát hẳn (Cmd + Q) ứng dụng vừa nhập mật khẩu, rồi mở lại.\n2. Hoặc khoá màn hình (Control + Command + Q) rồi mở bằng mật khẩu.\n3. Vẫn không được thì khởi động lại máy.\n\n"
+        @"Các ứng dụng vừa dùng:\n%@", recentText]];
+}
+
+-(void)setSecureInputFixTarget:(NSRunningApplication *)app {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        secureInputFixTarget = app;
+        [self renderSecureInputWarning];
+    });
+}
+
+// Quit the app that keeps Secure Input stuck (after the user confirms), then reopen it.
+-(void)onSecureInputFix {
+    NSRunningApplication *app = secureInputFixTarget;
+    if (app == nil || app.terminated) return;
+    NSString *name = app.localizedName ?: @"ứng dụng";
+    NSURL *bundleURL = app.bundleURL;
+
+    NSAlert *alert = [[NSAlert alloc] init];
+    NSImage *icon = [NSImage imageNamed:@"Icon"];
+    if (icon) [alert setIcon:icon];
+    [alert setMessageText:[NSString stringWithFormat:@"%@ đang giữ khoá bàn phím (Secure Input)", name]];
+    [alert setInformativeText:[NSString stringWithFormat:@"Khi khoá này bật, macOS chặn mọi bộ gõ nên không gõ được tiếng Việt.\n\nMacVietKey sẽ thoát hẳn %@ rồi mở lại để gỡ khoá. Hãy lưu lại nội dung đang nhập dở trong %@ trước khi bấm.", name, name]];
+    [alert addButtonWithTitle:[NSString stringWithFormat:@"Thoát & mở lại %@", name]];
+    [alert addButtonWithTitle:@"Huỷ"];
+    [alert.window setLevel:NSStatusWindowLevel];
+    [NSApp activateIgnoringOtherApps:YES];
+    if ([alert runModal] != NSAlertFirstButtonReturn) return;
+
+    [MacVietKeyManager logSecureInputTransition:[NSString stringWithFormat:@"FIX user chose quit & reopen %@ (pid %d)", name, app.processIdentifier]];
+    [app terminate]; // polite quit (like Cmd+Q); never force-kill the user's app
+    [self waitForTermination:app name:name bundleURL:bundleURL attemptsLeft:20];
+}
+
+-(void)waitForTermination:(NSRunningApplication *)app name:(NSString *)name bundleURL:(NSURL *)bundleURL attemptsLeft:(int)attempts {
+    if (app.terminated) {
+        NSWorkspaceOpenConfiguration *cfg = [NSWorkspaceOpenConfiguration configuration];
+        cfg.activates = YES;
+        [[NSWorkspace sharedWorkspace] openApplicationAtURL:bundleURL configuration:cfg completionHandler:nil];
+        secureInputFixTarget = nil;
+        [self renderSecureInputWarning];
+        return;
+    }
+    if (attempts <= 0) {
+        [MacVietKeyManager showMessage:nil
+                               message:[NSString stringWithFormat:@"%@ chưa thoát", name]
+                                subMsg:[NSString stringWithFormat:@"%@ có thể đang hỏi lưu dữ liệu. Hãy xử lý hộp thoại đó hoặc bấm Cmd + Q trong %@, rồi mở lại.", name, name]];
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(500 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+        [self waitForTermination:app name:name bundleURL:bundleURL attemptsLeft:attempts - 1];
     });
 }
 

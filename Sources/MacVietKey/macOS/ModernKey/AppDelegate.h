@@ -32,5 +32,6 @@
 
 -(void)showIconOnDock:(BOOL)val;
 -(void)updateSecureInputWarning:(NSString *)appName;
+-(void)setSecureInputFixTarget:(NSRunningApplication *)app;
 @end
 
