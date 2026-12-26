@@ -53,6 +53,20 @@ jobs:
         clang -I Sources/MacVietKey/macOS/ModernKey tests/test_secure_input_fix.c -o tests/test_secure_input_fix
         ./tests/test_secure_input_fix
 
+    - name: Engine output must match on Apple Silicon and Intel
+      run: |
+        echo "Runner architecture: $(uname -m)"
+        clang++ -std=c++14 -arch arm64 -mmacosx-version-min=11.0 tests/test_engine_output.cpp \
+          Sources/MacVietKey/engine/*.cpp -I Sources/MacVietKey/engine -o /tmp/out_arm64
+        arch -arm64 /tmp/out_arm64 | tail -n +2 > /tmp/arm64.txt
+        cat /tmp/arm64.txt
+        tail -n +2 tests/engine_output_x86_64.txt > /tmp/x86_64.txt
+        if diff -u /tmp/x86_64.txt /tmp/arm64.txt; then
+          echo "OK: engine produces identical characters on arm64 and x86_64"
+        else
+          echo "MISMATCH: engine behaves differently on Apple Silicon"; exit 1
+        fi
+
     - name: Build MacVietKey App Bundle (Universal 2 Binary)
       run: |
         mkdir -p build_derived/Build/Products/Release

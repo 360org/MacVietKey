@@ -1,0 +1,25 @@
+# arch=x86_64
+theem                          0074 0068 00EA 006D
+theem+space                    0074 0068 00EA 006D 0020
+theefm                         0074 0068 1EC1 006D
+theem vaof                     0074 0068 00EA 006D 0020 0076 00E0 006F
+caanf theem                    0063 1EA7 006E 0020 0074 0068 00EA 006D
+tieesng                        0074 0069 1EBF 006E 0067
+vieetj                         0076 0069 1EC7 0074
+ddi                            0111 0069
+nuwowsc                        006E 01B0 1EDB 0063
+gox                            0067 00F5
+hoaf                           0068 00F2 0061
+toansz                         0074 006F 0061 006E
+awn                            0103 006E
+khoong                         006B 0068 00F4 006E 0067
+quyeenf                        0071 0075 0079 1EC1 006E
+ngwoif                         006E 0067 01B0 1EDD 0069
+bieeur                         0062 0069 1EC3 0075
+ddoongf                        0111 1ED3 006E 0067
+hoaf (modern)                  0068 006F 00E0
+theem (simple telex)           0074 0068 00EA 006D
+the6m (VNI)                    0074 0068 00EA 006D
+theem (TCVN3)                  0074 0068 00AA 006D
+theem (VNI-Windows)            0074 0068 E265 006D
+theem (Unicode to hop)         0074 0068 00EA 006D
