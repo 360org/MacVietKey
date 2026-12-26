@@ -1,5 +1,9 @@
 # MacVietKey Change Log
 
+##### Version 2.3.4: (26/12/2026) — Kiểm chứng Apple Silicon
+- **[TEST]** GitHub Actions chạy trực tiếp trên Apple Silicon (arm64) so sánh 24 chuỗi Telex/VNI/Simple Telex với Intel: mã Unicode đầu ra giống hệt nhau. Lỗi `thêm` thành `thềm` không phụ thuộc kiến trúc CPU; chỉ xảy ra khi có phím `f` phát sinh ngoài ý muốn.
+- Bổ sung `tests/test_engine_output.cpp` vào macOS CI để mọi thay đổi sau này bắt buộc giữ kết quả arm64/x86_64 đồng nhất.
+
 ##### Version 2.3.3: (20/12/2026) — Phát hành lại
 - Phát hành lại nội dung của v2.3.2 với số phiên bản mới (build 60); không thay đổi chức năng.
 

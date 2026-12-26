@@ -1,5 +1,12 @@
 # MacVietKey — Changelog
 
+## v2.3.4 (2026-12-26) — Kiểm Chứng Apple Silicon & Intel
+----------------------------------------------------------
+- [TEST] GitHub Actions macOS Apple Silicon chạy bản `arm64` của `tests/test_engine_output.cpp` và diff với baseline `x86_64` cho 24 chuỗi Telex/VNI/Simple Telex. Kết quả PASS: mọi codepoint Unicode đầu ra trùng khớp.
+- [FIX] Kết luận có kiểm chứng: engine MacVietKey không tự đổi `thêm` thành `thềm` trên Apple Silicon; `thềm` chỉ xuất hiện khi chuỗi đầu vào có phím `f` (`theefm`).
+- [NEW] `scripts/trace_keys.sh` ghi phím thô (keycode, app phát, nguồn HID/phần mềm, autorepeat) để truy nguồn phím phát sinh ngoài ý muốn trên máy gặp lỗi.
+- [VERSION] Phát hành v2.3.4 (build 61).
+
 ## v2.3.3 (2026-12-20) — Phát Hành Lại
 ----------------------------------------
 - [VERSION] Phát hành lại nội dung v2.3.2 với số phiên bản v2.3.3 (build 60) theo yêu cầu; không thay đổi chức năng hay mã nguồn ứng dụng.

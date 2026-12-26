@@ -1,6 +1,6 @@
 cask "macvietkey" do
-  version "2.3.3"
-  sha256 "80735dc4fd341c8e895b7c832514216b815447b283b504f83940adfd0f116e6b"
+  version "2.3.4"
+  sha256 "d1ab58a599f411d21304d595c0be0a33d7f2dfcaf09eefbfe08da323b037cb51"
 
   url "https://github.com/360org/MacVietKey/releases/download/v#{version}/MacVietKey-v#{version}-macOS.dmg"
   name "MacVietKey"
